@@ -65,4 +65,3 @@ migrate(
     } catch (_) {}
   },
 )
-// homologação: carga inicial em lotes (15/12/2026)
