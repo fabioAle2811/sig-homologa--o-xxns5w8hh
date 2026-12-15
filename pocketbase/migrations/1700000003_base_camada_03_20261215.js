@@ -5,8 +5,8 @@
 // Base do banco: esquema REAL de produção (projeto 49648) em 15/12/2026, lido por
 // GET /backend/v1/sonda/esquema. O histórico de migrações não reconstrói o banco do zero
 // (0018, 0121, 0122… esvaziadas); as antigas ficam em pocketbase/_migracoes_historicas/.
-// O validador do Skip só enxerga coleções de migrações ANTERIORES, por isso as camadas.
-// Não cria registros.
+// O validador do Skip só enxerga coleções de migrações ANTERIORES: por isso as camadas, e
+// vínculos circulares e autovínculos entram só na última. Não cria registros.
 
 migrate(
   (app) => {
