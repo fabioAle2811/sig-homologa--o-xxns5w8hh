@@ -1,8 +1,8 @@
 {
   "name": "skip-react-template",
-  "description": "A frontend React Vite TypeScript Shadcn UI template for Skip projects",
+  "description": "Sistema Integrado de Gestão - Grupo Santo Disco",
   "private": true,
-  "version": "0.0.24",
+  "version": "0.0.20",
   "type": "module",
   "scripts": {
     "start": "vite dev",
@@ -14,7 +14,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "preview": "vite preview",
-    "test": "echo \"there are no tests for this project\" && exit 0",
+    "test": "node scripts/check-errors-export.mjs && vitest run src/**/*.test.ts",
     "test:watch": "echo \"there are no tests for this project\" && exit 0"
   },
   "dependencies": {
@@ -47,8 +47,8 @@
     "@radix-ui/react-toggle-group": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.10",
     "@tailwindcss/aspect-ratio": "^0.4.2",
-    "@tanstack/react-table": "8.21.3",
-    "@tanstack/react-virtual": "3.15.0",
+    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "^3.14.34",
     "caniuse-lite": "^1.0.30001799",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -57,28 +57,29 @@
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.4.2",
-    "next-themes": "^0.4.6",
-    "papaparse": "5.7.2",
-    "pdfjs-dist": "^4.10.38",
+    "papaparse": "^5.5.2",
+    "pdf-parse": "^1.1.1",
+    "pdfjs-dist": "6.4.299",
     "pocketbase": "~0.26.9",
     "react": "^19.2.7",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.7",
     "react-hook-form": "^7.80.0",
+    "react-hotkeys-hook": "^5.4.0",
     "react-resizable-panels": "^3.0.6",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.0",
     "recharts": "^3.8.1",
-    "sonner": "^2.0.7",
     "tailwind-merge": "^2.6.1",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^1.1.2",
-    "vitest": "5.1.2",
-    "xlsx": "0.18.5",
-    "zod": "^4.6.7"
+    "vitest": "5.0.0",
+    "xlsx": "^0.18.5",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^26.0.0",
+    "@types/papaparse": "^5.3.15",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
@@ -88,9 +89,9 @@
     "oxc-parser": "^0.137.0",
     "oxfmt": "^0.56.0",
     "oxlint": "^1.71.0",
-    "postcss": "^8.5.23",
+    "postcss": "^8.5.15",
     "tailwindcss": "^3.4.19",
     "typescript": "^6.0.3",
-    "vite": "8.1.6"
+    "vite": "8.0.16"
   }
 }
