@@ -1,12 +1,12 @@
 /// <reference path="../pb_data/types.d.ts" />
-// 1700000005_base_camada_05_20261215.js — SOMENTE HOMOLOGAÇÃO
+// 1700000105_base_camada_05_20261215.js — SOMENTE HOMOLOGAÇÃO
 //
 // Camada 5 de 9: 9 coleção(ões) cujas dependências já existem.
 // Base do banco: esquema REAL de produção (projeto 49648) em 15/12/2026, lido por
 // GET /backend/v1/sonda/esquema. O histórico de migrações não reconstrói o banco do zero
 // (0018, 0121, 0122… esvaziadas); as antigas ficam em pocketbase/_migracoes_historicas/.
-// O validador do Skip só enxerga coleções de migrações ANTERIORES, por isso as camadas.
-// Não cria registros.
+// O validador do Skip só enxerga coleções de migrações ANTERIORES: por isso as camadas, e
+// vínculos circulares e autovínculos entram só na última. Não cria registros.
 
 migrate(
   (app) => {
@@ -567,20 +567,6 @@ migrate(
             presentable: false,
             system: false,
             type: 'autodate',
-          },
-          {
-            cascadeDelete: false,
-            collectionId: 'pbc_3548397494',
-            help: '',
-            hidden: false,
-            id: 'relation2610890292',
-            maxSelect: 1,
-            minSelect: 0,
-            name: 'compromisso_anterior_id',
-            presentable: false,
-            required: false,
-            system: false,
-            type: 'relation',
           },
           {
             cascadeDelete: false,
@@ -1820,20 +1806,6 @@ migrate(
             type: 'relation',
           },
           {
-            cascadeDelete: false,
-            collectionId: 'pbc_2684698154',
-            help: '',
-            hidden: false,
-            id: 'relation70076778',
-            maxSelect: 1,
-            minSelect: 0,
-            name: 'item_pai',
-            presentable: false,
-            required: false,
-            system: false,
-            type: 'relation',
-          },
-          {
             help: '',
             hidden: false,
             id: 'number3152353421',
@@ -2210,7 +2182,7 @@ migrate(
       },
     ]
     app.importCollections(colecoes, false)
-    console.log('[1700000005_base_camada_05_20261215] colecoes=' + colecoes.length)
+    console.log('[1700000105_base_camada_05_20261215] colecoes=' + colecoes.length)
   },
   (app) => {},
 )

@@ -1,12 +1,12 @@
 /// <reference path="../pb_data/types.d.ts" />
-// 1700000001_base_camada_01_20261215.js — SOMENTE HOMOLOGAÇÃO
+// 1700000101_base_camada_01_20261215.js — SOMENTE HOMOLOGAÇÃO
 //
 // Camada 1 de 9: 32 coleção(ões) cujas dependências já existem.
 // Base do banco: esquema REAL de produção (projeto 49648) em 15/12/2026, lido por
 // GET /backend/v1/sonda/esquema. O histórico de migrações não reconstrói o banco do zero
 // (0018, 0121, 0122… esvaziadas); as antigas ficam em pocketbase/_migracoes_historicas/.
-// O validador do Skip só enxerga coleções de migrações ANTERIORES, por isso as camadas.
-// Não cria registros.
+// O validador do Skip só enxerga coleções de migrações ANTERIORES: por isso as camadas, e
+// vínculos circulares e autovínculos entram só na última. Não cria registros.
 
 migrate(
   (app) => {
@@ -385,20 +385,6 @@ migrate(
             system: false,
             type: 'autodate',
           },
-          {
-            cascadeDelete: false,
-            collectionId: 'pbc_646778136',
-            help: '',
-            hidden: false,
-            id: 'relation1521474500',
-            maxSelect: 1,
-            minSelect: 0,
-            name: 'secao_pai',
-            presentable: false,
-            required: false,
-            system: false,
-            type: 'relation',
-          },
         ],
         indexes: ['CREATE INDEX idx_cardapio_secoes_ordem ON cardapio_secoes (ordem)'],
         system: false,
@@ -562,20 +548,6 @@ migrate(
             required: false,
             system: false,
             type: 'number',
-          },
-          {
-            cascadeDelete: false,
-            collectionId: 'pbc_186916280',
-            help: '',
-            hidden: false,
-            id: 'relation1708516136',
-            maxSelect: 1,
-            minSelect: 0,
-            name: 'cargo_pai',
-            presentable: false,
-            required: false,
-            system: false,
-            type: 'relation',
           },
           {
             autogeneratePattern: '',
@@ -4396,7 +4368,7 @@ migrate(
       },
     ]
     app.importCollections(colecoes, false)
-    console.log('[1700000001_base_camada_01_20261215] colecoes=' + colecoes.length)
+    console.log('[1700000101_base_camada_01_20261215] colecoes=' + colecoes.length)
   },
   (app) => {},
 )

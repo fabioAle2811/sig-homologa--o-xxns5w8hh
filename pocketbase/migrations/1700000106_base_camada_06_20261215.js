@@ -1,12 +1,12 @@
 /// <reference path="../pb_data/types.d.ts" />
-// 1700000006_base_camada_06_20261215.js — SOMENTE HOMOLOGAÇÃO
+// 1700000106_base_camada_06_20261215.js — SOMENTE HOMOLOGAÇÃO
 //
 // Camada 6 de 9: 11 coleção(ões) cujas dependências já existem.
 // Base do banco: esquema REAL de produção (projeto 49648) em 15/12/2026, lido por
 // GET /backend/v1/sonda/esquema. O histórico de migrações não reconstrói o banco do zero
 // (0018, 0121, 0122… esvaziadas); as antigas ficam em pocketbase/_migracoes_historicas/.
-// O validador do Skip só enxerga coleções de migrações ANTERIORES, por isso as camadas.
-// Não cria registros.
+// O validador do Skip só enxerga coleções de migrações ANTERIORES: por isso as camadas, e
+// vínculos circulares e autovínculos entram só na última. Não cria registros.
 
 migrate(
   (app) => {
@@ -1644,20 +1644,6 @@ migrate(
             type: 'bool',
           },
           {
-            cascadeDelete: false,
-            collectionId: 'pbc_1581887741',
-            help: '',
-            hidden: false,
-            id: 'relation1600678393',
-            maxSelect: 1,
-            minSelect: 0,
-            name: 'origem_rateio',
-            presentable: false,
-            required: false,
-            system: false,
-            type: 'relation',
-          },
-          {
             autogeneratePattern: '',
             help: '',
             hidden: false,
@@ -3176,7 +3162,7 @@ migrate(
       },
     ]
     app.importCollections(colecoes, false)
-    console.log('[1700000006_base_camada_06_20261215] colecoes=' + colecoes.length)
+    console.log('[1700000106_base_camada_06_20261215] colecoes=' + colecoes.length)
   },
   (app) => {},
 )
