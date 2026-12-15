@@ -67,11 +67,10 @@ migrate(
   },
   (app) => {
     try {
-      const rec = app.findFirstRecordByFilter(
-        'regras_negocio',
-        'modulo = {:m} && titulo = {:t}',
-        { m: 'Lancamentos', t: 'Rateio entre filiais — exclusão atômica' },
-      )
+      const rec = app.findFirstRecordByFilter('regras_negocio', 'modulo = {:m} && titulo = {:t}', {
+        m: 'Lancamentos',
+        t: 'Rateio entre filiais — exclusão atômica',
+      })
       rec.set(
         'regra',
         'DADO um rateio criado entre filiais com registro mestre e parcelas vinculadas por origem_rateio, QUANDO o usuário aciona a ação Excluir rateio completo em uma parcela, ENTÃO o sistema chama o DELETE /backend/v1/lancamentos/rateio com o id do mestre, apagando o mestre e todas as parcelas numa única transação, sem deixar parcela órfã, e a exclusão individual de uma parcela permanece permitida pelo fluxo normal.',
@@ -86,7 +85,11 @@ migrate(
     for (let i = 0; i < remover.length; i++) {
       try {
         app.delete(
-          app.findFirstRecordByFilter('regras_negocio', 'modulo = {:m} && titulo = {:t}', remover[i]),
+          app.findFirstRecordByFilter(
+            'regras_negocio',
+            'modulo = {:m} && titulo = {:t}',
+            remover[i],
+          ),
         )
       } catch (_) {}
     }

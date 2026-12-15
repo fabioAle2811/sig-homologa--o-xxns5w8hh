@@ -39,7 +39,9 @@ migrate(
         r.getBool('conciliado') ||
         r.getBool('validado')
       ) {
-        console.log('[1733000045] divergente, mantido: ' + a.id + ' desc=' + desc + ' valor=' + valor)
+        console.log(
+          '[1733000045] divergente, mantido: ' + a.id + ' desc=' + desc + ' valor=' + valor,
+        )
         continue
       }
       app.delete(r)

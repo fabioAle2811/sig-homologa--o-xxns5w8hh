@@ -32,7 +32,8 @@ onRecordDeleteRequest((e) => {
       : Boolean(record.get('conciliado'))
 
     if (liquidado || conciliado) {
-      var estado = conciliado && liquidado ? 'pago e conciliado' : conciliado ? 'conciliado' : 'pago'
+      var estado =
+        conciliado && liquidado ? 'pago e conciliado' : conciliado ? 'conciliado' : 'pago'
       console.log(
         '[lancamentos_exclusao_guard] bloqueado=true id=' + record.id + ' estado=' + estado,
       )
