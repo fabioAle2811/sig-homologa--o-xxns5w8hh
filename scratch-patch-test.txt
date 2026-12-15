@@ -1,0 +1,940 @@
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import {
+  Plus,
+  Upload,
+  Search,
+  Filter,
+  X,
+  ChevronDown,
+  ChevronRight,
+  Edit,
+  Trash2,
+  Copy,
+  Check,
+  AlertCircle,
+  Loader2,
+  FileText,
+  Download,
+  Calendar,
+  Building2,
+  User,
+  Wallet,
+  CreditCard,
+  Link2,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  MoreHorizontal,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Save,
+  Ban,
+  Receipt,
+  TrendingUp,
+  Layers,
+  CircleDollarSign,
+  Info,
+  Paperclip,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Separator } from '@/components/ui/separator'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { useToast } from '@/hooks/use-toast'
+import pb from '@/lib/pocketbase/client'
+import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
+import { LancamentoLote } from '@/components/LancamentoLote'
+import { ImportarXmlDialog } from '@/components/ImportarXmlDialog'
+import { ImportarPdfDialog } from '@/components/ImportarPdfDialog'
+import { RecorrenciaDialog } from '@/components/RecorrenciaDialog'
+import { DateRangeNav } from '@/components/DateRangeNav'
+import { ModalPagamento } from '@/components/ModalPagamento'
+
+// ============================================================================
+// TIPOS
+// ============================================================================
+
+interface Lancamento {
+  id: string
+  data: string
+  data_competencia: string
+  vencimento: string
+  data_pagamento: string
+  descricao: string
+  documento: string
+  valor: number
+  valor_bruto?: number
+  tipo: string
+  natureza: string
+  filial: string
+  filial_id?: string
+  favorecido: string
+  favorecido_id?: string
+  conta_pagamento: string
+  conta_pagamento_id?: string
+  plano_conta: string
+  plano_conta_id?: string
+  conciliado: boolean
+  liquidado: boolean
+  validado: boolean
+  aguardando_aprovacao?: boolean
+  lote_id?: string
+  parcela_atual?: number
+  total_parcelas?: number
+  is_rateio_master?: boolean
+  origem_importacao?: string
+  chave_acesso?: string
+  codigo_xml?: string
+  descricao_xml?: string
+  observacao?: string
+  ativo: boolean
+  created: string
+  updated: string
+  expand?: {
+    filial?: { id: string; nome: string }
+    favorecido?: { id: string; nome: string; nome_norm?: string }
+    conta_pagamento?: { id: string; nome: string }
+    plano_conta?: { id: string; codigo: string; nome: string }
+  }
+}
+
+interface Filial {
+  id: string
+  nome: string
+}
+
+interface Favorecido {
+  id: string
+  nome: string
+  nome_norm?: string
+  documento?: string
+  ativo?: boolean
+}
+
+interface PlanoConta {
+  id: string
+  codigo: string
+  nome: string
+  nivel?: number
+  tipo?: string
+}
+
+interface ContaPagamento {
+  id: string
+  nome: string
+  tipo?: string
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+
+function brl(value: number | null | undefined): string {
+  if (value === null || value === undefined || isNaN(Number(value))) return 'R$ 0,00'
+  return Number(value).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  })
+}
+
+function fmtDate(d: string | null | undefined): string {
+  if (!d) return '—'
+  try {
+    const s = String(d).slice(0, 10)
+    const [y, m, day] = s.split('-')
+    if (!y || !m || !day) return '—'
+    return `${day}/${m}/${y}`
+  } catch {
+    return '—'
+  }
+}
+
+function normalizeSearch(str: string | null | undefined): string {
+  if (!str) return ''
+  return String(str)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+// ============================================================================
+// ERROR BOUNDARY LOCAL — mostra o erro real em vez de esconder
+// ============================================================================
+
+interface EBProps {
+  children: React.ReactNode
+}
+interface EBState {
+  hasError: boolean
+  error: Error | null
+  errorInfo: React.ErrorInfo | null
+  showDetails: boolean
+  copied: boolean
+}
+
+class PageErrorBoundary extends React.Component<EBProps, EBState> {
+  constructor(props: EBProps) {
+    super(props)
+    this.state = { hasError: false, error: null, errorInfo: null, showDetails: false, copied: false }
+    this.toggleDetails = this.toggleDetails.bind(this)
+    this.copyDiagnostic = this.copyDiagnostic.bind(this)
+  }
+
+  static getDerivedStateFromError(error: Error): Partial<EBState> {
+    return { hasError: true, error }
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('[Lancamentos] erro de renderização:', error, errorInfo)
+    this.setState({ errorInfo })
+  }
+
+  buildDiagnostic(): string {
+    const e = this.state.error
+    const info = this.state.errorInfo
+    const linhas = [
+      `Mensagem: ${e?.message || 'desconhecida'}`,
+      `Stack: ${e?.stack || 'sem stack'}`,
+      `Componente: ${info?.componentStack || 'sem componentStack'}`,
+      `Hora: ${new Date().toISOString()}`,
+      `URL: ${window.location.href}`,
+      `User agent: ${navigator.userAgent}`,
+    ]
+    return linhas.join('\n\n')
+  }
+
+  toggleDetails() {
+    this.setState((s) => ({ showDetails: !s.showDetails }))
+  }
+
+  async copyDiagnostic() {
+    try {
+      const texto = this.buildDiagnostic()
+      const textoFinal = `${texto}\n\n--- Detalhes técnicos ---\n\n${this.buildDiagnostic()}`
+      await navigator.clipboard.writeText(textoFinal)
+      this.setState({ copied: true })
+      setTimeout(() => this.setState({ copied: false }), 2000)
+    } catch {
+      try {
+        document.execCommand('copy')
+      } catch {
+        /* ignorado */
+      }
+    }
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children
+    const texto = this.buildDiagnostic()
+    const detalhes = `${texto}\n\n--- Detalhes técnicos ---\n\n${texto}`
+    return (
+      <div className="p-6 space-y-4">
+        <Card>
+          <CardContent className="pt-6 space-y-3">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-semibold text-foreground">
+                  Algo deu errado ao abrir Lançamentos
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  A tela encontrou um erro e não pôde ser exibida. O detalhe abaixo permite
+                  diagnosticar sem precisar abrir o console.
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Copie o diagnóstico e cole no chat, ou recarregue a página.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-destructive/5 border border-destructive/20 rounded-lg text-destructive font-mono text-xs break-words select-text">
+              {this.state.error?.message || 'Erro desconhecido'}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                <RefreshCw className="w-4 h-4 mr-1.5" />
+                Recarregar página
+              </Button>
+              <Button variant="outline" size="sm" onClick={this.copyDiagnostic}>
+                <Copy className="w-4 h-4 mr-1.5" />
+                {this.state.copied ? 'Copiado!' : 'Copiar Diagnóstico do Erro'}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={this.toggleDetails}
+                className="ml-auto"
+              >
+                <ChevronDown
+                  className={cn(
+                    'w-3.5 h-3.5 mr-1 transition-transform',
+                    this.state.showDetails && 'rotate-180',
+                  )}
+                />
+                Exibir Detalhes Técnicos
+              </Button>
+            </div>
+
+            {this.state.showDetails && (
+              <pre className="p-3 bg-muted/40 border border-border rounded-lg text-foreground/90 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap break-words max-h-80 overflow-auto select-text">
+                {detalhes}
+              </pre>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+}
+
+// ============================================================================
+// PÁGINA
+// ============================================================================
+
+export default function Lancamentos() {
+  return (
+    <PageErrorBoundary>
+      <LancamentosInner />
+    </PageErrorBoundary>
+  )
+}
+
+function LancamentosInner() {
+  const { user } = useAuth()
+  const { toast } = useToast()
+
+  const [lancamentos, setLancamentos] = useState<Lancamento[]>([])
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const [filiais, setFiliais] = useState<Filial[]>([])
+  const [favorecidos, setFavorecidos] = useState<Favorecido[]>([])
+  const [planoContas, setPlanoContas] = useState<PlanoConta[]>([])
+  const [contasPagamento, setContasPagamento] = useState<ContaPagamento[]>([])
+
+  const [aba, setAba] = useState('todos')
+  const [busca, setBusca] = useState('')
+  const [filialFilter, setFilialFilter] = useState('Todas')
+  const [favorecidoFilter, setFavorecidoFilter] = useState('')
+  const [contaFilter, setContaFilter] = useState('Todas')
+  const [tipoFilter, setTipoFilter] = useState('Todos')
+  const [conciliadoFilter, setConciliadoFilter] = useState('Todos')
+  const [liquidadoFilter, setLiquidadoFilter] = useState('Todos')
+  const [validadoFilter, setValidadoFilter] = useState('Todos')
+
+  const [dataDe, setDataDe] = useState('')
+  const [dataAte, setDataAte] = useState('')
+
+  const [selecionados, setSelecionados] = useState<string[]>([])
+  const [pagina, setPagina] = useState(1)
+  const porPagina = 24
+
+  const [lancamentoEditando, setLancamentoEditando] = useState<Lancamento | null>(null)
+  const [loteAberto, setLoteAberto] = useState<string | null>(null)
+  const [liquidandoLancamento, setLiquidandoLancamento] = useState<Lancamento | null>(null)
+  const [modalXmlOpen, setModalXmlOpen] = useState(false)
+  const [modalPdfOpen, setModalPdfOpen] = useState(false)
+  const [modalRecorrenciaOpen, setModalRecorrenciaOpen] = useState(false)
+
+  const fetchDados = useCallback(async () => {
+    setLoading(true)
+    setErrorMessage('')
+    try {
+      const [lancs, fils, favs, contas, planos] = await Promise.all([
+        pb.collection('lancamentos').getFullList({
+          sort: '-data,-created',
+          expand: 'filial,favorecido,conta_pagamento,plano_conta',
+          filter: 'ativo = true',
+          requestKey: null,
+        }),
+        pb.collection('filiais').getFullList({ sort: 'nome', requestKey: null }),
+        pb.collection('favorecidos').getFullList({ sort: 'nome', requestKey: null }),
+        pb.collection('contas_pagamento').getFullList({ sort: 'nome', requestKey: null }),
+        pb.collection('plano_contas_itens').getFullList({
+          sort: 'codigo',
+          filter: 'ativo = true',
+          requestKey: null,
+        }),
+      ])
+      setLancamentos(lancs as unknown as Lancamento[])
+      setFiliais(fils as unknown as Filial[])
+      setFavorecidos(favs as unknown as Favorecido[])
+      setContasPagamento(contas as unknown as ContaPagamento[])
+      setPlanoContas(planos as unknown as PlanoConta[])
+    } catch (err) {
+      console.error('[Lancamentos] erro ao carregar:', err)
+      setErrorMessage(err instanceof Error ? err.message : 'Erro ao carregar os lançamentos.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchDados()
+  }, [fetchDados])
+
+  const filtrados = useMemo(() => {
+    const q = normalizeSearch(busca)
+    return lancamentos.filter((l) => {
+      if (filialFilter !== 'Todas') {
+        const fid = l.filial_id || l.expand?.filial?.id || ''
+        if (fid !== filialFilter) return false
+      }
+      if (contaFilter !== 'Todas') {
+        const cid = l.conta_pagamento_id || l.expand?.conta_pagamento?.id || ''
+        if (cid !== contaFilter) return false
+      }
+      if (tipoFilter !== 'Todos' && l.tipo !== tipoFilter) return false
+      if (conciliadoFilter !== 'Todos') {
+        const esperado = conciliadoFilter === 'Sim'
+        if (Boolean(l.conciliado) !== esperado) return false
+      }
+      if (liquidadoFilter !== 'Todos') {
+        const esperado = liquidadoFilter === 'Sim'
+        if (Boolean(l.liquidado) !== esperado) return false
+      }
+      if (validadoFilter !== 'Todos') {
+        const esperado = validadoFilter === 'Sim'
+        if (Boolean(l.validado) !== esperado) return false
+      }
+      if (dataDe && String(l.data).slice(0, 10) < dataDe) return false
+      if (dataAte && String(l.data).slice(0, 10) > dataAte) return false
+      if (favorecidoFilter.trim()) {
+        const fq = normalizeSearch(favorecidoFilter)
+        const nome = normalizeSearch(l.expand?.favorecido?.nome || l.favorecido)
+        if (!nome.includes(fq)) return false
+      }
+      if (q) {
+        const blob = normalizeSearch(
+          [l.descricao, l.documento, l.favorecido, l.expand?.favorecido?.nome, l.observacao]
+            .filter(Boolean)
+            .join(' '),
+        )
+        if (!blob.includes(q)) return false
+      }
+      return true
+    })
+  }, [
+    lancamentos,
+    busca,
+    filialFilter,
+    contaFilter,
+    tipoFilter,
+    conciliadoFilter,
+    liquidadoFilter,
+    validadoFilter,
+    dataDe,
+    dataAte,
+    favorecidoFilter,
+  ])
+
+  const totais = useMemo(() => {
+    let creditos = 0
+    let debitos = 0
+    for (const l of filtrados) {
+      const v = Number(l.valor) || 0
+      if (v >= 0) creditos += v
+      else debitos += Math.abs(v)
+    }
+    return { creditos, debitos, saldo: creditos - debitos }
+  }, [filtrados])
+
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / porPagina))
+  const paginaAtual = Math.min(pagina, totalPaginas)
+  const paginados = filtrados.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina)
+
+  const toggleSelecionado = (id: string) => {
+    setSelecionados((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const toggleTodos = () => {
+    if (selecionados.length === paginados.length) setSelecionados([])
+    else setSelecionados(paginados.map((p) => p.id))
+  }
+
+  const limparFiltros = () => {
+    setBusca('')
+    setFilialFilter('Todas')
+    setFavorecidoFilter('')
+    setContaFilter('Todas')
+    setTipoFilter('Todos')
+    setConciliadoFilter('Todos')
+    setLiquidadoFilter('Todos')
+    setValidadoFilter('Todos')
+    setDataDe('')
+    setDataAte('')
+    setPagina(1)
+  }
+
+  const marcarLiquidado = async (l: Lancamento) => {
+    try {
+      await pb.collection('lancamentos').update(l.id, { liquidado: true })
+      toast({ title: 'Lançamento liquidado.' })
+      fetchDados()
+    } catch (err) {
+      toast({
+        title: 'Não foi possível liquidar.',
+        description: err instanceof Error ? err.message : 'Erro inesperado.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const abrirEdicao = (l: Lancamento) => {
+    if (l.is_rateio_master) {
+      toast({
+        title: 'Este lançamento é o master de um rateio.',
+        description: 'Abra pelo lote para editar as parcelas.',
+      })
+      return
+    }
+    setLancamentoEditando(l)
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold tracking-tight">Lançamentos</h1>
+        <p className="text-sm text-muted-foreground">
+          Gestão e controle de receitas, despesas e conciliação contábil.
+        </p>
+      </div>
+
+      <Tabs value={aba} onValueChange={setAba}>
+        <TabsList>
+          <TabsTrigger value="todos">Todos</TabsTrigger>
+          <TabsTrigger value="aprovados">Aprovados</TabsTrigger>
+          <TabsTrigger value="pendentes">Pendente conferência</TabsTrigger>
+          <TabsTrigger value="dre">DRE de vendas</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <Card>
+        <CardContent className="pt-4 space-y-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Filial</Label>
+              <Select value={filialFilter} onValueChange={setFilialFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todas">Todas</SelectItem>
+                  {filiais.map((f) => (
+                    <SelectItem key={f.id} value={f.id}>
+                      {f.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Competência</Label>
+              <Input
+                type="date"
+                className="h-9 text-xs"
+                value={dataDe}
+                onChange={(e) => setDataDe(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Vencimento</Label>
+              <Input
+                type="date"
+                className="h-9 text-xs"
+                value={dataAte}
+                onChange={(e) => setDataAte(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Tipo</Label>
+              <Select value={tipoFilter} onValueChange={setTipoFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos</SelectItem>
+                  <SelectItem value="Credito">Crédito</SelectItem>
+                  <SelectItem value="Debito">Débito</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Conciliado</Label>
+              <Select value={conciliadoFilter} onValueChange={setConciliadoFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos</SelectItem>
+                  <SelectItem value="Sim">Sim</SelectItem>
+                  <SelectItem value="Não">Não</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Liquidado</Label>
+              <Select value={liquidadoFilter} onValueChange={setLiquidadoFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos</SelectItem>
+                  <SelectItem value="Sim">Sim</SelectItem>
+                  <SelectItem value="Não">Não</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Validar</Label>
+              <Select value={validadoFilter} onValueChange={setValidadoFilter}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Todos">Todos</SelectItem>
+                  <SelectItem value="Sim">Sim</SelectItem>
+                  <SelectItem value="Não">Não</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1 col-span-2 md:col-span-1">
+              <Label className="text-[11px] text-muted-foreground">Buscar</Label>
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                <Input
+                  className="h-9 pl-7 text-xs"
+                  placeholder="Descrição, documento..."
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setModalXmlOpen(true)}>
+              <Upload className="w-4 h-4 mr-1.5" />
+              Importar XML
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setModalPdfOpen(true)}>
+              <FileText className="w-4 h-4 mr-1.5" />
+              Importar PDF
+            </Button>
+            <Button size="sm" variant="ghost" onClick={limparFiltros}>
+              <X className="w-4 h-4 mr-1.5" />
+              Limpar filtros
+            </Button>
+            <Button size="sm" className="ml-auto">
+              <Plus className="w-4 h-4 mr-1.5" />
+              Novo Lançamento
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground">Total Créditos</p>
+            <p className="text-lg font-bold text-emerald-600">{brl(totais.creditos)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground">Total Débitos</p>
+            <p className="text-lg font-bold text-rose-600">{brl(totais.debitos)}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <p className="text-xs text-muted-foreground">Saldo</p>
+            <p className={cn('text-lg font-bold', totais.saldo < 0 ? 'text-rose-600' : 'text-emerald-600')}>
+              {brl(totais.saldo)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {errorMessage ? (
+        <Card>
+          <CardContent className="pt-4 text-sm text-destructive">{errorMessage}</CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={selecionados.length > 0 && selecionados.length === paginados.length}
+                    onCheckedChange={toggleTodos}
+                    aria-label="Selecionar todos"
+                  />
+                </TableHead>
+                <TableHead>Data</TableHead>
+                <TableHead>Compet.</TableHead>
+                <TableHead>Parc.</TableHead>
+                <TableHead>Item</TableHead>
+                <TableHead>Descrição</TableHead>
+                <TableHead>Filial</TableHead>
+                <TableHead>Vcto</TableHead>
+                <TableHead>Favorecido</TableHead>
+                <TableHead>Conta Pag.</TableHead>
+                <TableHead>Mov.</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
+                <TableHead>Concil.</TableHead>
+                <TableHead>Validar</TableHead>
+                <TableHead>Pgto</TableHead>
+                <TableHead>Liquidar</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginados.map((l) => {
+                const filialNome = l.expand?.filial?.nome || l.filial || '—'
+                const favNome = l.expand?.favorecido?.nome || l.favorecido || '—'
+                const contaNome = l.expand?.conta_pagamento?.nome || l.conta_pagamento || '—'
+                const planoNome = l.expand?.plano_conta
+                  ? `${l.expand.plano_conta.codigo} ${l.expand.plano_conta.nome}`
+                  : l.plano_conta || '—'
+                const v = Number(l.valor) || 0
+
+                return (
+                  <TableRow key={l.id}>
+                    <TableCell>
+                      <Checkbox
+                        checked={selecionados.includes(l.id)}
+                        onCheckedChange={() => toggleSelecionado(l.id)}
+                        aria-label={`Selecionar ${l.descricao}`}
+                      />
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">{fmtDate(l.data)}</TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {fmtDate(l.data_competencia)}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {l.total_parcelas && l.total_parcelas > 1
+                        ? `${l.parcela_atual || 1}/${l.total_parcelas}`
+                        : '—'}
+                    </TableCell>
+                    <TableCell className="text-xs max-w-[180px] truncate" title={planoNome}>
+                      {planoNome}
+                    </TableCell>
+                    <TableCell className="text-xs max-w-[240px]">
+                      <span className="truncate block" title={l.descricao}>
+                        {l.descricao}
+                      </span>
+                      {l.chave_acesso ? (
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          NF {l.documento}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">{filialNome}</TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {fmtDate(l.vencimento)}
+                    </TableCell>
+                    <TableCell className="text-xs max-w-[160px] truncate" title={favNome}>
+                      {favNome}
+                    </TableCell>
+                    <TableCell className="text-xs max-w-[140px] truncate" title={contaNome}>
+                      {contaNome}
+                    </TableCell>
+                    <TableCell className="text-xs">{l.tipo === 'Credito' ? 'C' : 'D'}</TableCell>
+                    <TableCell
+                      className={cn(
+                        'text-xs text-right font-semibold tabular-nums whitespace-nowrap',
+                        v < 0 ? 'text-rose-600' : 'text-emerald-600',
+                      )}
+                    >
+                      {brl(v)}
+                    </TableCell>
+                    <TableCell>
+                      {l.conciliado ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-muted-foreground/40" />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {l.validado ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 text-amber-500" />
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap">
+                      {l.liquidado ? fmtDate(l.data_pagamento) : '—'}
+                    </TableCell>
+                    <TableCell>
+                      {l.liquidado ? (
+                        <Badge variant="outline" className="text-[10px]">
+                          Liquidado
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[11px] px-2"
+                          onClick={() => setLiquidandoLancamento(l)}
+                        >
+                          Liquidar
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+              {!paginados.length ? (
+                <TableRow>
+                  <TableCell colSpan={16} className="text-center text-sm text-muted-foreground py-10">
+                    Nenhum lançamento encontrado com os filtros atuais.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </div>
+        <div className="flex items-center justify-between px-4 py-2 border-t text-xs text-muted-foreground">
+          <span>
+            {filtrados.length} lançamentos · página {paginaAtual} de {totalPaginas}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={paginaAtual <= 1}
+              onClick={() => setPagina((p) => Math.max(1, p - 1))}
+            >
+              Anterior
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={paginaAtual >= totalPaginas}
+              onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {lancamentoEditando ? (
+        <LancamentoLote
+          lancamento={lancamentoEditando}
+          open={!!lancamentoEditando}
+          onOpenChange={(o) => {
+            if (!o) setLancamentoEditando(null)
+          }}
+          onSaved={fetchDados}
+        />
+      ) : null}
+
+      {liquidandoLancamento ? (
+        <ModalPagamento
+          lancamento={liquidandoLancamento}
+          open={!!liquidandoLancamento}
+          onOpenChange={(o) => {
+            if (!o) setLiquidandoLancamento(null)
+          }}
+          onSaved={fetchDados}
+        />
+      ) : null}
+
+      <ImportarXmlDialog
+        open={modalXmlOpen}
+        onOpenChange={setModalXmlOpen}
+        onImported={fetchDados}
+      />
+      <ImportarPdfDialog
+        open={modalPdfOpen}
+        onOpenChange={setModalPdfOpen}
+        onImported={fetchDados}
+      />
+      <RecorrenciaDialog
+        open={modalRecorrenciaOpen}
+        onOpenChange={setModalRecorrenciaOpen}
+        onSaved={fetchDados}
+      />
+    </div>
+  )
+}
+###FIM-DO-TESTE-WRITE###

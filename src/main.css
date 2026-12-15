@@ -1,7 +1,7 @@
 /* Global styles - Theme, font, utilities, animations and global components */
 
 /* CHANGE THE FONT BELOW TO WHATEVER YOU WANT */
-@import url('https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -9,103 +9,140 @@
 
 @layer base {
   :root {
-    /* Change the colors to match the design system */
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* GRAFITE-PAPEL — light (18/11/2026)
+       O que foi aprovado: o Grafite 03 SEM alteracao nenhuma, so o fundo Papel.
+       Todo o resto (azul de acento, bordas, barra de tinta, raio 2px, Plex)
+       e exatamente o Grafite original. Nao trocar estes valores. */
+    --background: #eceae3;
+    --foreground: #111418;
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card: #ffffff;
+    --card-foreground: #111418;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover: #ffffff;
+    --popover-foreground: #111418;
 
-    --primary: 222.2 84% 4.9%;
-    --primary-foreground: 210 40% 98%;
+    /* No Grafite aprovado o botao primario e a TINTA (#111418), nao o azul.
+       O azul #0f4bd8 e so para foco, barra do rail e selecao de linha. */
+    --primary: #111418;
+    --primary-foreground: #ffffff;
 
-    --secondary: 210 40% 98%;
-    --secondary-foreground: 222.2 84% 4.9%;
+    --secondary: #e7ebf3;
+    --secondary-foreground: #111418;
 
-    --muted: 210 40% 98%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: #f2f3f5;
+    --muted-foreground: #5d646e;
 
-    --accent: 210 40% 98%;
-    --accent-foreground: 222.2 84% 4.9%;
+    --accent: #e7ebf3;
+    --accent-foreground: #111418;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 5 74% 43%;
     --destructive-foreground: 210 40% 98%;
+    --success: 150 55% 27%;
+    --success-foreground: 210 40% 98%;
+    --warning: 34 100% 27%;
+    --warning-foreground: 210 40% 98%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --border: #d3d7dd;
+    --input: #d3d7dd;
+    /* Foco na TINTA: o azul vivo #0f4bd8 foi reprovado ("brega", 18/11). */
+    --ring: #111418;
 
-    --radius: 0.5rem;
+    --radius: 0.125rem;
 
-    --sidebar-background: 0 0% 98%;
+    --sidebar-background: #111418;
+    --sidebar-foreground: #ffffff;
+    /* Logo GSD e avatar: brancos, como no Grafite aprovado (nao azul) */
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #111418;
+    --sidebar-accent: #1f2429;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-ring: #ffffff;
 
-    --sidebar-foreground: 222.2 84% 4.9%;
+    /* Semantic brand green design tokens - Light Mode */
+    --brand-green: hsl(150 55% 27%);
+    --nav-accent-color: #ffffff;
+    --nav-accent-width: 3px;
+    --nav-item-active-bg: rgba(255, 255, 255, 0.1);
+    --nav-item-active-fg: #ffffff;
+    --nav-item-hover-bg: rgba(255, 255, 255, 0.06);
+    --nav-item-hover-fg: #ffffff;
+    /* Linha marcada em AZUL claro, como no template aprovado (#eef3ff) */
+    --table-row-selected-bg: #eef3ff;
+    --table-row-selected-hover-bg: #e4ecff;
+    --table-row-accent-color: #111418;
 
-    --sidebar-primary: 222.2 84% 4.9%;
-
-    --sidebar-primary-foreground: 0 0% 100%;
-
-    --sidebar-accent: 210 40% 98%;
-
-    --sidebar-accent-foreground: 222.2 84% 4.9%;
-
-    --sidebar-border: 214.3 31.8% 91.4%;
-
-    --sidebar-ring: 222.2 84% 4.9%;
-
-    --chart-1: 34 100% 44%;
-    --chart-2: 189 100% 38%;
-    --chart-3: 209 100% 32%;
-    --chart-4: 42 100% 50%;
-    --chart-5: 33 100% 50%;
+    /* Serie do grafico em grafite; cor so para o que e dado de verdade */
+    --chart-1: #111418;
+    --chart-2: #6b7480;
+    --chart-3: #a8b0ba;
+    --chart-4: #1d6b3f;
+    --chart-5: #8a5a00;
   }
 
   .dark {
-    /* Change the colors to match the design system consistent with the dark mode */
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    /* GRAFITE — dark: a mesma estrutura do Grafite claro, invertida.
+       O Grafite aprovado nao tinha tema escuro; este e o escuro coerente
+       com ele (fundo grafite azulado, acento azul). Opt-in, nunca automatico. */
+    --background: #0f1216;
+    --foreground: #e6eaef;
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: #161b21;
+    --card-foreground: #e6eaef;
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: #161b21;
+    --popover-foreground: #e6eaef;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 84% 4.9%;
+    --primary: #e6eaef;
+    --primary-foreground: #111418;
 
-    --secondary: 222.2 84% 4.9%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: #232a33;
+    --secondary-foreground: #e6eaef;
 
-    --muted: 222.2 84% 4.9%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: #232a33;
+    --muted-foreground: #8b96a4;
 
-    --accent: 222.2 84% 4.9%;
-    --accent-foreground: 210 40% 98%;
+    --accent: #232a33;
+    --accent-foreground: #e6eaef;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 5 74% 60%;
     --destructive-foreground: 210 40% 98%;
+    --success: 150 55% 55%;
+    --success-foreground: 210 40% 98%;
+    --warning: 34 100% 60%;
+    --warning-foreground: 210 40% 98%;
 
-    --border: 222.2 84% 4.9%;
-    --input: 222.2 84% 4.9%;
-    --ring: 214.3 31.8% 91.4%;
-    --sidebar-background: 222.2 84% 4.9%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 222.2 84% 4.9%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222.2 84% 4.9%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 222.2 84% 4.9%;
-    --sidebar-ring: 222.2 84% 4.9%;
+    --border: #232a33;
+    --input: #232a33;
+    --ring: #e6eaef;
 
-    --chart-1: 270 100% 44%;
-    --chart-2: 164 100% 38%;
-    --chart-3: 43 100% 32%;
-    --chart-4: 340 100% 50%;
-    --chart-5: 10 100% 50%;
+    --sidebar-background: #0a0d11;
+    --sidebar-foreground: #e6eaef;
+    --sidebar-primary: #e6eaef;
+    --sidebar-primary-foreground: #111418;
+    --sidebar-accent: #1f2429;
+    --sidebar-accent-foreground: #e6eaef;
+    --sidebar-border: rgba(230, 234, 239, 0.1);
+    --sidebar-ring: #e6eaef;
+
+    /* Semantic brand green design tokens - Dark Mode */
+    --brand-green: hsl(150 55% 55%);
+    --nav-accent-color: #e6eaef;
+    --nav-accent-width: 3px;
+    --nav-item-active-bg: rgba(230, 234, 239, 0.12);
+    --nav-item-active-fg: #ffffff;
+    --nav-item-hover-bg: rgba(230, 234, 239, 0.06);
+    --nav-item-hover-fg: #e6eaef;
+    --table-row-selected-bg: rgba(230, 234, 239, 0.07);
+    --table-row-selected-hover-bg: rgba(230, 234, 239, 0.11);
+    --table-row-accent-color: #e6eaef;
+
+    --chart-1: #e6eaef;
+    --chart-2: #8b96a4;
+    --chart-3: #5d6773;
+    --chart-4: #4ad08a;
+    --chart-5: #f0a63c;
   }
 
   /* NEVER REMOVE THIS */
@@ -286,5 +323,1216 @@
 
   .animate-spotlight {
     animation: spotlight 2s ease forwards;
+  }
+
+  /* ===== Insumos (Gestão de Itens) scoped styling ===== */
+
+  /* shimmer for loading skeleton rows */
+  @keyframes insumos-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  .insumos-skeleton {
+    background-image: linear-gradient(90deg, var(--muted) 0%, var(--card) 50%, var(--muted) 100%);
+    background-size: 200% 100%;
+    animation: insumos-shimmer 1.5s ease-in-out infinite;
+  }
+
+  /* contagens list card hover */
+  .contagens-card {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition:
+      box-shadow 200ms ease,
+      border-color 200ms ease,
+      transform 200ms ease;
+  }
+  .contagens-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    transition:
+      box-shadow 200ms ease-out,
+      border-color 200ms ease-out,
+      transform 200ms ease-out;
+  }
+
+  /* pulsing dot for "Em andamento" status badge */
+  @keyframes insumos-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.4;
+    }
+  }
+  .insumos-pulse {
+    animation: insumos-pulse 2s ease-in-out infinite;
+  }
+
+  /* shake animation for error cells */
+  @keyframes insumos-shake {
+    0% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-2px);
+    }
+    75% {
+      transform: translateX(2px);
+    }
+    100% {
+      transform: translateX(0);
+    }
+  }
+
+  .insumos-shake {
+    animation: insumos-shake 200ms ease-in-out;
+  }
+
+  /* Custom discrete scrollbar for sidebar and mobile navigation drawer */
+  .sidebar-scrollable {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 147, 159, 0.32) transparent;
+  }
+  .sidebar-scrollable::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .sidebar-scrollable::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .sidebar-scrollable::-webkit-scrollbar-thumb {
+    background-color: rgba(139, 147, 159, 0.32);
+    border-radius: 9999px;
+  }
+  .sidebar-scrollable::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(139, 147, 159, 0.52);
+  }
+
+  /* ============================================================
+     COMPATIBILIDADE GRAFITE-PAPEL (18/11/2026)
+     Componentes antigos fixaram a paleta anterior em classes
+     arbitrarias (bg-[#2e6073], text-[#1b0714]...). Em vez de
+     reescrever 23 arquivos de uma vez, estas regras remapeiam
+     a paleta antiga para os tokens do tema. Ao migrar cada tela,
+     o hardcode sai e a regra correspondente fica inerte.
+     Remover este bloco quando a contagem de hex antigos for 0.
+     ============================================================ */
+  .bg-\[\#2e6073\] {
+    background-color: var(--primary) !important;
+  }
+  /* No Grafite: preenchimento = tinta, texto/borda de destaque = azul.
+     (o "teal" antigo fazia os dois papeis; agora cada um vai para o seu) */
+  .text-\[\#2e6073\] {
+    color: var(--foreground) !important;
+  }
+  .border-\[\#2e6073\] {
+    border-color: var(--border) !important;
+  }
+  .hover\:bg-\[\#2e6073\]:hover {
+    background-color: var(--primary) !important;
+  }
+  .hover\:text-\[\#2e6073\]:hover {
+    color: var(--foreground) !important;
+  }
+
+  .bg-\[\#1b0714\] {
+    background-color: var(--foreground) !important;
+  }
+  .text-\[\#1b0714\] {
+    color: var(--foreground) !important;
+  }
+  .border-\[\#1b0714\] {
+    border-color: var(--border) !important;
+  }
+  .hover\:bg-\[\#1b0714\]:hover {
+    background-color: var(--foreground) !important;
+  }
+
+  .bg-\[\#f6f1ea\] {
+    background-color: var(--secondary) !important;
+  }
+  .text-\[\#f6f1ea\] {
+    color: var(--sidebar-foreground) !important;
+  }
+  .border-\[\#f6f1ea\] {
+    border-color: var(--border) !important;
+  }
+  .hover\:bg-\[\#f6f1ea\]:hover {
+    background-color: var(--secondary) !important;
+  }
+
+  .bg-\[\#3a1025\] {
+    background-color: var(--sidebar-accent) !important;
+  }
+  .text-\[\#3a1025\] {
+    color: var(--foreground) !important;
+  }
+  .border-\[\#3a1025\] {
+    border-color: var(--border) !important;
+  }
+
+  .bg-\[\#b8aab4\] {
+    background-color: var(--muted) !important;
+  }
+  .text-\[\#b8aab4\] {
+    color: var(--muted-foreground) !important;
+  }
+  .border-\[\#b8aab4\] {
+    border-color: var(--border) !important;
+  }
+
+  /* verde fixo de acao (botoes antigos) -> acento do tema */
+  .bg-\[\#1a7a4a\] {
+    background-color: var(--primary) !important;
+  }
+  .hover\:bg-\[\#1a7a4a\]:hover {
+    background-color: var(--primary) !important;
+  }
+  .hover\:bg-\[\#156e42\]:hover {
+    background-color: var(--primary) !important;
+  }
+  .border-\[\#1a7a4a\] {
+    border-color: var(--primary) !important;
+  }
+  .text-\[\#1a7a4a\] {
+    color: var(--primary) !important;
+  }
+
+  /* Variantes com opacidade (/5, /10, /90...) — varredura de 18/11:
+     30 classes distintas, 804 ocorrencias em 23 arquivos. color-mix aplica
+     a translucidez sobre o TOKEN, nao sobre a cor antiga. */
+  .bg-\[\#2e6073\]\/5 {
+    background-color: color-mix(in srgb, var(--primary) 5%, transparent) !important;
+  }
+  .bg-\[\#2e6073\]\/10 {
+    background-color: color-mix(in srgb, var(--primary) 10%, transparent) !important;
+  }
+  .bg-\[\#2e6073\]\/20 {
+    background-color: color-mix(in srgb, var(--primary) 20%, transparent) !important;
+  }
+  .bg-\[\#2e6073\]\/90 {
+    background-color: color-mix(in srgb, var(--primary) 90%, transparent) !important;
+  }
+  .bg-\[\#b8aab4\]\/30 {
+    background-color: color-mix(in srgb, var(--border) 30%, transparent) !important;
+  }
+  .bg-\[\#b8aab4\]\/40 {
+    background-color: color-mix(in srgb, var(--border) 40%, transparent) !important;
+  }
+  .bg-\[\#b8aab4\]\/70 {
+    background-color: color-mix(in srgb, var(--border) 70%, transparent) !important;
+  }
+  .bg-\[\#f6f1ea\]\/40 {
+    background-color: color-mix(in srgb, var(--secondary) 40%, transparent) !important;
+  }
+  .bg-\[\#f6f1ea\]\/60 {
+    background-color: color-mix(in srgb, var(--secondary) 60%, transparent) !important;
+  }
+  .bg-\[\#f6f1ea\]\/80 {
+    background-color: color-mix(in srgb, var(--secondary) 80%, transparent) !important;
+  }
+  .bg-\[\#f6f1ea\]\/90 {
+    background-color: color-mix(in srgb, var(--secondary) 90%, transparent) !important;
+  }
+  .border-\[\#2e6073\]\/30 {
+    border-color: color-mix(in srgb, var(--primary) 30%, transparent) !important;
+  }
+  .border-\[\#2e6073\]\/40 {
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important;
+  }
+  .border-\[\#2e6073\]\/60 {
+    border-color: color-mix(in srgb, var(--primary) 60%, transparent) !important;
+  }
+  .border-\[\#b8aab4\]\/40 {
+    border-color: color-mix(in srgb, var(--border) 40%, transparent) !important;
+  }
+  .border-\[\#b8aab4\]\/80 {
+    border-color: color-mix(in srgb, var(--border) 80%, transparent) !important;
+  }
+  .text-\[\#2e6073\]\/50 {
+    color: color-mix(in srgb, var(--primary) 50%, transparent) !important;
+  }
+  .text-\[\#2e6073\]\/60 {
+    color: color-mix(in srgb, var(--primary) 60%, transparent) !important;
+  }
+  .text-\[\#2e6073\]\/70 {
+    color: color-mix(in srgb, var(--primary) 70%, transparent) !important;
+  }
+  .text-\[\#2e6073\]\/80 {
+    color: color-mix(in srgb, var(--primary) 80%, transparent) !important;
+  }
+  .text-\[\#f6f1ea\]\/80 {
+    color: color-mix(in srgb, var(--sidebar-foreground) 80%, transparent) !important;
+  }
+
+  /* Shared sidebar navigation item classes driven by semantic design tokens (v0.0.1508 validation) */
+  /* Fonte do menu lateral: 12px, como no template (antes herdava 14px) */
+  .sidebar-nav-item {
+    position: relative;
+    color: #8b939f;
+    font-size: 12.5px;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+  .sidebar-nav-item:hover:not(.sidebar-nav-item-active) {
+    background-color: var(--nav-item-hover-bg);
+    color: var(--nav-item-hover-fg);
+  }
+  .sidebar-nav-item-active {
+    background-color: var(--nav-item-active-bg) !important;
+    color: var(--nav-item-active-fg) !important;
+    font-weight: 600 !important;
+  }
+  .sidebar-nav-item-active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: var(--nav-accent-width);
+    background-color: var(--nav-accent-color);
+    border-radius: 9999px;
+  }
+  .sidebar-nav-item-active .sidebar-nav-icon {
+    color: var(--nav-accent-color) !important;
+  }
+
+  /* ============================================================
+     PADRAO DE TABELA — Grafite (19/11/2026)
+     Algumas telas (Insumos) montam <table> proprio em vez de usar
+     o componente Table. Estas regras garantem a densidade e a fonte
+     do template sem reescrever cada celula: celula em 12px, padding
+     vertical curto, cabecalho em tinta com texto claro e zebra.
+     ============================================================ */
+  /* ============================================================
+     CANTOS RETOS — Grafite (19/11/2026)
+     O tema usa --radius: 2px, mas o Insumos (e outras telas antigas)
+     declara rounded-lg/rounded-md/rounded-xl nas className, e o
+     rounded-xl vale 12px fixos, independente do --radius.
+     Aqui qualquer elemento DENTRO dessas telas volta ao canto reto.
+     A excecao sao os circulos (checkbox, avatar), marcados round-full.
+     ============================================================ */
+  /* Cobre tambem os raios em valor fixo: rounded-[12px], rounded-[8px] etc.
+     O seletor ficou sem classes do Tailwind, senao o minificador quebra. */
+  .grafite-flat [class*='rounded'] {
+    border-radius: 0;
+  }
+  /* Circulos legitimos (checkbox, avatar, badge redondo) continuam redondos */
+  .grafite-flat [class*='rounded-full'],
+  .grafite-flat [class*='rounded-full'] * {
+    border-radius: 9999px;
+  }
+
+  /* Seletor por atributo: classes do Tailwind no seletor quebram o minificador CSS */
+  .grafite-table > thead {
+    background-color: var(--foreground);
+  }
+  .grafite-table > thead th {
+    color: var(--background);
+    opacity: 0.72;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 0;
+    font-weight: 500;
+  }
+  .grafite-table > tbody > tr > td {
+    font-size: 12px;
+    line-height: 1.25;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    vertical-align: middle;
+  }
+  /* Linha densa do template: 32px independente do conteudo da celula */
+  .grafite-table > tbody > tr {
+    height: 32px;
+  }
+  .grafite-table > tbody > tr > td > div {
+    line-height: 1.2;
+  }
+  .grafite-table > tbody > tr {
+    border-bottom-color: #eceef1;
+  }
+
+  /* ============================================================
+     CABECALHO ISOLADO — tinta + Papel sem tocar nas linhas (20/11/2026)
+     A tela que pediu so a cor do cabecalho (Vincular Itens) nao pode receber
+     o .grafite-table inteiro, porque aquela classe tambem trava a linha em
+     32px e reescreve o padding das celulas. Esta e a versao SO do thead.
+     !important porque as classes do Tailwind (bg-muted/60, text-muted-foreground)
+     sao geradas depois e venceriam por ordem. `.grafite-head` e uma classe
+     propria, sem caractere especial, entao o minificador nao quebra.
+     ============================================================ */
+  .grafite-head > thead {
+    background-color: var(--foreground) !important;
+  }
+  /* O BOTAO dentro do th (cabecalho ordenavel) tem cor PROPRIA e vencia o
+     `color` do th: `renderSortableHeader` aplica `text-muted-foreground` no
+     inativo e `text-foreground` no ativo, entao em thead de tinta os dois
+     ficavam ESCUROS sobre tinta — ilegiveis. Herdar do th resolve na origem:
+     a cor do cabecalho vem de um lugar so. */
+  .grafite-head > thead th button,
+  .grafite-head > thead th a,
+  .grafite-head > thead th span,
+  .grafite-head > thead th svg {
+    color: inherit !important;
+    stroke: currentColor !important;
+  }
+  .grafite-head > thead th {
+    color: var(--background) !important;
+    opacity: 1 !important;
+    font-size: 10.5px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    /* O `py` daqui e o unico que define a altura do cabecalho — ele vence por
+       `!important` qualquer `p-[...]` que a tela declare (ver ItensVendidos.tsx,
+       onde um `min-h-[36px]` no botao somava e dava 52px).
+       7px em cima/embaixo + line-height de 10.5px (15,75px) fecha em 30px, e
+       com a borda o `th` mede 32px: a densidade das outras tabelas. Antes eram
+       8px, que em telas com fonte propria davam 24px. */
+    padding-top: 0.4375rem !important;
+    padding-bottom: 0.4375rem !important;
+    border-bottom: 0 !important;
+    white-space: nowrap;
+  }
+  /* A coluna do CHECKBOX nao e rotulo: sem uppercase nem tracking.
+     A regra NAO pode ser `th:first-child` — no De-Para a primeira coluna e
+     "Fornecedor", um rotulo de verdade, e ela ficava em caixa mista no meio
+     das outras em caixa alta. O gatilho certo e o proprio checkbox. */
+  .grafite-head > thead th:has([role='checkbox']) {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  /* Coluna ordenavel tem hover. Sobre a tinta do cabecalho, o hover claro das
+     telas antigas (bg-[#E7E5E4]/60) deixava o texto Papel ilegivel. Aqui o
+     hover CLAREIA a tinta em vez de trocar por cinza. !important porque as
+     classes hover:bg-* do Tailwind sao geradas depois. */
+  .grafite-head > thead th:hover {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  /* ============================================================
+     CADASTROS — cabecalho no padrao Grafite (21/11/2026)
+
+     A tela tem 12 tabelas (uma por aba: Filiais, Unidades, Grupos, Naturezas,
+     Sub-naturezas, Subgrupos, Marcas, Tipo de Favorecido, Contas de Pgto,
+     Formas de Pgto, Documentos, Cargos, Conferentes, Tipo de Operacao,
+     Modalidade, Bandeira, Canal de Vendas) e TODAS eram escritas a mao, sem
+     `.grafite-head`. Duas causas do cabecalho fora do padrao:
+       1. `bg-muted/50` no `thCls` — essa opacidade NAO existe no CSS gerado
+          (mesma familia de `text-background/70` e `bg-muted/40`), entao o
+          thead saia TRANSPARENTE e a faixa de tinta simplesmente nao existia;
+       2. `text-muted-foreground` no `thCls` — cinza sobre fundo claro, quase
+          ilegivel (era o que o Fabio apontou na coluna RAZAO SOCIAL).
+     Escopado por `.cadastros-grafite` no <main> para nao tocar em mais nada:
+     as 12 tabelas sao identicas, entao marcar cada uma seria 12 edicoes com o
+     mesmo resultado. A regra e a MESMA do `.grafite-head`.
+     ============================================================ */
+  .cadastros-grafite table > thead {
+    background-color: var(--foreground) !important;
+  }
+  .cadastros-grafite table > thead th {
+    color: var(--background) !important;
+    opacity: 1 !important;
+    font-size: 10.5px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    border-bottom: 0 !important;
+    white-space: nowrap;
+  }
+  .cadastros-grafite table > thead th:has([role='checkbox']) {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .cadastros-grafite table > thead th:hover {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+  }
+
+  /* ============================================================
+     VENDAS — largura das colunas em % (20/11/2026)
+     13 colunas. Antes 10 nao tinham largura, 2 tinham px fixo e o conteudo
+     mandava: a tabela media 1346px num container de 1038 = 308px de rolagem.
+     Checkbox 4% · Data 7% · Hora 4% · No Pedido 8% · Canal 8% ·
+     Modalidade 9% · Valor 8% · Desconto 7% · Origem Desc. 12% ·
+     Cliente 15% · ID iFood 8% · Validar 5% · Acoes 5%
+     Cliente e Origem Desc. levam as maiores fatias: sao os dois campos de
+     texto livre que truncam primeiro.
+     ============================================================ */
+  .vendas-tabela {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(1) {
+    width: 4% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(2) {
+    width: 7% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(3) {
+    width: 4% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(4) {
+    width: 8% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(5) {
+    width: 8% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(6) {
+    width: 9% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(7) {
+    width: 8% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(8) {
+    width: 7% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(9) {
+    width: 12% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(10) {
+    width: 15% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(11) {
+    width: 8% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(12) {
+    width: 5% !important;
+  }
+  .vendas-tabela > thead > tr > th:nth-child(13) {
+    width: 5% !important;
+  }
+
+  /* ============================================================
+     FATURA ABERTA — moldura do bloco expandido (20/11/2026)
+
+     Queixa do Fabio: ao expandir uma fatura, os lancamentos pareciam
+     "quase empilhados na fatura abaixo" — o bloco aberto nao tinha
+     moldura propria e encostava no topo da proxima, e as duas liam
+     como uma coisa so.
+
+     Classe dedicada em vez de utilitario arbitrario (`bg-[#f7f8fa]`,
+     `border-l-[#9aa2ad]`) porque: (a) valor arbitrario do Tailwind
+     depende do JIT gerar a classe — e ja vimos `bg-muted/20` e
+     `bg-muted/60` existirem no markup e nao no CSS; (b) aqui a regra
+     precisa de `!important` para vencer o `border-b` da linha.
+     ============================================================ */
+  .fatura-aberta {
+    background-color: #f7f8fa !important;
+    border-left: 2px solid #9aa2ad !important;
+    /* Respiro no pe: sem ele o ultimo lancamento encosta na linha da
+       proxima fatura e as duas parecem um bloco so. */
+    padding-bottom: 0.5rem;
+  }
+
+  /* ============================================================
+     ITENS DA FATURA — largura das colunas em % (20/11/2026)
+     A tabela de itens dentro da fatura aberta usava min-w-[900px] sem
+     table-layout fixed. Em 10 colunas num container de ~990px, o min-w criava
+     rolagem horizontal dentro do cartao.
+     Checklist 4% · Venc. 8% · Parc. 5% · Favorecido 20% · Rubrica 16% ·
+     Filial 13% · Competencia 8% · Valor 9% · Estado 7% · Acoes 10%
+     Favorecido e Rubrica levam as maiores fatias: sao os dois campos de texto
+     livre que truncam primeiro.
+     ============================================================ */
+  .itens-fatura-tabela {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(1) {
+    width: 4% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(2) {
+    width: 8% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(3) {
+    width: 5% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(4) {
+    width: 20% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(5) {
+    width: 16% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(6) {
+    width: 13% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(7) {
+    width: 8% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(8) {
+    width: 9% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(9) {
+    width: 7% !important;
+  }
+  .itens-fatura-tabela > thead > tr > th:nth-child(10) {
+    width: 10% !important;
+  }
+
+  /* ============================================================
+     USUARIOS — largura das colunas em % (20/11/2026)
+     A tabela declarava min-w-[180px] em Nome e px nas demais, sem
+     table-layout fixed, com 6 colunas num container de 1038px.
+     Em % as seis colunas escalam juntas (lei do design system).
+     Nome 18% · E-mail 26% · Filial 22% · Perfil 12% · Ativo 8% · Acoes 14%
+     Filial recebe 22% porque o dado real e uma lista de 3 nomes
+     (Santo Disco, Spazio, BSide) que precisa caber sem cortar.
+     ============================================================ */
+  .usuarios-tabela {
+    table-layout: fixed !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(1) {
+    width: 18% !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(2) {
+    width: 26% !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(3) {
+    width: 22% !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(4) {
+    width: 12% !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(5) {
+    width: 8% !important;
+  }
+  .usuarios-tabela > thead > tr > th:nth-child(6) {
+    width: 14% !important;
+  }
+
+  /* ============================================================
+     ITENS DO TEMPLATE — largura das colunas em % (20/11/2026)
+     A tabela declarava min-w-[260px] no Insumo e px nas demais, sem
+     table-layout fixed: a soma estourava o container e criava rolagem
+     horizontal. Em % as seis colunas escalam juntas (lei do design
+     system: largura de coluna e porcentagem com table-fixed).
+     Alca 5% · Insumo 41% · Codigo 14% · Unidade 12% · Ordem 14% · Acao 14%
+     ============================================================ */
+  .itens-template-tabela {
+    table-layout: fixed !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(1) {
+    width: 5% !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(2) {
+    width: 41% !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(3) {
+    width: 14% !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(4) {
+    width: 12% !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(5) {
+    width: 14% !important;
+  }
+  .itens-template-tabela > thead > tr > th:nth-child(6) {
+    width: 14% !important;
+  }
+
+  /* ============================================================
+     GRUPOS — largura das colunas em % (20/11/2026)
+     A tabela declara largura por coluna em PIXEL (w-[100px], w-[180px]...)
+     e nao usa table-layout fixed. Somadas, davam 1073px num container de
+     1038px: 35px de rolagem horizontal e a ultima coluna ("Acoes")
+     aparecendo cortada como "AC". Em % as nove colunas escalam juntas —
+     e a lei do Design System ("largura de coluna e porcentagem com
+     table-fixed"). !important porque o Tailwind gera as classes w-[..]
+     depois e venceria por ordem.
+     ============================================================ */
+  .grupos-tabela {
+    table-layout: fixed !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(1) {
+    width: 10% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(2) {
+    width: 13% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(3) {
+    width: 10% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(4) {
+    width: 15% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(5) {
+    width: 9% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(6) {
+    width: 9.5% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(7) {
+    width: 7.5% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(8) {
+    width: 13% !important;
+  }
+  .grupos-tabela > thead > tr > th:nth-child(9) {
+    width: 13% !important;
+  }
+  .grafite-head > thead th {
+    cursor: default;
+  }
+  .grafite-head > thead th[class*='cursor-pointer'] {
+    cursor: pointer;
+  }
+
+  /* ============================================================
+     LANCAMENTOS — largura das colunas por POSICAO (v0.0.2060)
+     Motivo: a tabela usa table-fixed + w-full. Se a soma das larguras
+     declaradas passa da area disponivel, ela transborda e cria rolagem
+     horizontal; se sobra, o navegador distribui o excedente entre TODAS
+     as colunas (foi assim que a MOV virou uma faixa larga e inutil).
+     Aqui as colunas de conteudo curto ficam com largura travada e a
+     DESCRICAO (coluna 7) recebe todo o espaco restante — que e o unico
+     campo que se beneficia de largura. Sem rolagem em nenhum viewport.
+     ============================================================ */
+  /* O componente Table envolve a <table> num <div>, por isso o descendente
+   e "table", nao "> table". !important porque o Tailwind gera a classe
+   w-[..] depois e venceria por ordem. */
+  /* Larguras em PORCENTAGEM, nao em px.
+   Com px fixos numa tabela w-full, a tela que sobra virava um vazio gigante
+   numa unica coluna (a Descricao chegou a 758px de vazio numa tela de
+   1517px). Em % todas as colunas escalam juntas: sem vazio e sem rolagem,
+   em qualquer largura de monitor. */
+  .grafite-lanc table > thead > tr > th:nth-child(1) {
+    width: 2% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(2) {
+    width: 5.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(3) {
+    width: 5.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(4) {
+    width: 3.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(5) {
+    width: 2% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(6) {
+    width: 13% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(7) {
+    width: 9.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(8) {
+    width: 6% !important;
+    min-width: 0 !important;
+  }
+  /* Coluna 9 = VCTO. Era 5% de 1038 = 52px — exatamente a largura medida da
+     celula. O editor de vencimento abre um <input type="date"> e 52px mostrava
+     42px uteis para um texto de 114px: a data aparecia CORTADA e o icone do
+     calendario ficava metade para fora da celula, caindo sob a coluna vizinha
+     (que pinta depois no DOM). Sintoma que o dono viu: "nao abre o calendario,
+     so da para digitar". Foi preciso 10% (104px) para caber dd/mm/aaaa + o
+     indicador nativo.
+     A coluna 11 (CONTA PAG.) tinha 16% e era a unica folgada (medida: 166px
+     reais para um rotulo que trunca em ~120) — cedeu 6 pontos para o VCTO.
+     Soma preservada em 100%. */
+  .grafite-lanc table > thead > tr > th:nth-child(9) {
+    width: 11% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(10) {
+    width: 9% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(11) {
+    width: 10% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(12) {
+    width: 2% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(13) {
+    width: 8% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(14) {
+    width: 3.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(15) {
+    width: 4% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(16) {
+    width: 3.5% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc table > thead > tr > th:nth-child(17) {
+    width: 2% !important;
+    min-width: 0 !important;
+  }
+
+  /* RASCUNHOS — 12 COLUNAS (08/12/2026)
+     Na aba Pendente conferencia cinco colunas (Parc, Conta Pag., Mov, Conc, Pgt)
+     ficam com display:none. As regras de nth-child acima continuam contando os
+     17 th do DOM, entao as porcentagens caiam nas colunas erradas: somavam 77,5%
+     do total, o Vcto virava 147px para mostrar "02/12/26" (cabe em 74) e esse
+     excedente saia inteiro de ACOES, que ficava com 27px e cortava os dois
+     botoes. Estas regras usam a posicao REAL do DOM (1..17) e somam 100%.
+     Vivem depois para vencer as de cima por ordem, mantendo o mesmo !important. */
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(1) {
+    width: 2.6% !important;
+    min-width: 0 !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(2) {
+    width: 7.1% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(3) {
+    width: 7.1% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(5) {
+    width: 2.6% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(6) {
+    width: 15% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(7) {
+    width: 12% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(8) {
+    width: 7% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(9) {
+    width: 8.7% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(10) {
+    width: 12.9% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(13) {
+    width: 10.3% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(15) {
+    width: 5.2% !important;
+  }
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(17) {
+    width: 9.5% !important;
+    min-width: 0 !important;
+  }
+  /* Os dois botoes de acao tem 28px cada: com o padding de 8px de cada lado
+     a celula precisa de 72px e a fracao entrega 99px. O recuo menor aqui
+     devolve a folga sem apertar os icones. */
+  .grafite-lanc--rascunhos table > tbody > tr > td:nth-child(17) {
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+
+  /* ALINHAMENTO HEADER x DADO (19/11/2026)
+     O th vinha com padding 4px e a td com 12px, entao o rotulo ficava 8px a
+     esquerda do dado da propria coluna — era o "desalinhado" que aparecia
+     como bagunca visual. Aqui as DUAS camadas usam o mesmo recuo horizontal,
+     entao rotulo e conteudo comecam exatamente no mesmo x. */
+  .grafite-lanc table > thead > tr > th,
+  .grafite-lanc table > tbody > tr > td {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  /* Colunas estreitas de data nao comportam 8px de cada lado + tracking-wide:
+     o rotulo "COMPET" transbordava 12px sobre a coluna vizinha (PARC). */
+  .grafite-lanc table > thead > tr > th:nth-child(2),
+  .grafite-lanc table > thead > tr > th:nth-child(3),
+  .grafite-lanc table > thead > tr > th:nth-child(8),
+  .grafite-lanc table > thead > tr > th:nth-child(9),
+  .grafite-lanc table > tbody > tr > td:nth-child(2),
+  .grafite-lanc table > tbody > tr > td:nth-child(3),
+  .grafite-lanc table > tbody > tr > td:nth-child(8),
+  .grafite-lanc table > tbody > tr > td:nth-child(9) {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    letter-spacing: 0 !important;
+  }
+  /* Colunas de checkbox/acao ficam centradas nas duas camadas. */
+  .grafite-lanc table > thead > tr > th:nth-child(1),
+  .grafite-lanc table > thead > tr > th:nth-child(5),
+  .grafite-lanc table > thead > tr > th:nth-child(14),
+  .grafite-lanc table > thead > tr > th:nth-child(15),
+  .grafite-lanc table > thead > tr > th:nth-child(16),
+  .grafite-lanc table > thead > tr > th:nth-child(17),
+  .grafite-lanc table > tbody > tr > td:nth-child(1),
+  .grafite-lanc table > tbody > tr > td:nth-child(5),
+  .grafite-lanc table > tbody > tr > td:nth-child(14),
+  .grafite-lanc table > tbody > tr > td:nth-child(15),
+  .grafite-lanc table > tbody > tr > td:nth-child(16),
+  .grafite-lanc table > tbody > tr > td:nth-child(17) {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    text-align: center !important;
+  }
+  /* MOV e PARC: centro tambem, porque o conteudo e um selo, nao texto. */
+  .grafite-lanc table > thead > tr > th:nth-child(4),
+  .grafite-lanc table > thead > tr > th:nth-child(12),
+  .grafite-lanc table > tbody > tr > td:nth-child(4),
+  .grafite-lanc table > tbody > tr > td:nth-child(12) {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    text-align: center !important;
+  }
+
+  /* Rótulo de coluna nunca transborda para a coluna vizinha:
+     corta com reticências dentro da própria célula. */
+  .grafite-lanc table > thead > tr > th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ============================================================
+     LEGADO DE COR — Favorecidos (19/11/2026)
+     A tela ainda carregava a paleta antiga: teal #2e6073 nas pilulas de
+     perfil e nos botoes de acao, texto creme #f6f1ea, e verde hsl(152).
+     No Grafite a cor e a TINTA; cor fica reservada para estado semantico.
+     Remapear aqui, num ponto so, evita 67 edicoes espalhadas no arquivo.
+     ============================================================ */
+  .grafite-flat .bg-\[\#2e6073\] {
+    background-color: var(--foreground) !important;
+  }
+  .grafite-flat .text-\[\#f6f1ea\] {
+    color: var(--background) !important;
+  }
+  .grafite-flat .border-\[\#2e6073\] {
+    border-color: var(--foreground) !important;
+  }
+  .grafite-flat .bg-\[hsl\(152_62\%_38\%\)\] {
+    background-color: var(--foreground) !important;
+  }
+
+  /* Pilulas de perfil e controles: canto reto e altura de controle.
+     Escopado em .fav-grafite para NAO encolher controles de outras telas. */
+  .fav-grafite .rounded-xl,
+  .fav-grafite .rounded-lg {
+    border-radius: 0 !important;
+  }
+  .fav-grafite .min-h-\[44px\] {
+    min-height: 32px !important;
+  }
+  .fav-grafite .h-11,
+  .fav-grafite .h-10,
+  .fav-grafite .h-9 {
+    height: 32px !important;
+  }
+  .fav-grafite .text-sm {
+    font-size: 12px !important;
+  }
+  .fav-grafite .text-\[0\.75rem\] {
+    font-size: 10.5px !important;
+  }
+
+  /* ============================================================
+     BARRA DE FILTROS — Insumos (19/11/2026)
+     Dois defeitos medidos no print do dono:
+     (1) os controles tinham alturas diferentes (Select 44px, busca 32px)
+         e as bordas de baixo caíam em y=154 e y=166 — a linha "dançava";
+     (2) os botões de ação (Colunas/Exportar) eram outline com fundo
+         transparente, o que abria um miolo claro destoando dos selects
+         brancos ao lado.
+     Escopado em .insumos-toolbar para não tocar em outras telas.
+     ============================================================ */
+  /* altura: todo controle da barra em 32px */
+  .insumos-toolbar input,
+  .insumos-toolbar button {
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+  /* largura: SÓ os dois botões de ação, nunca os selects.
+     (aqui estava o estrago: `.w-11` é classe do ÍCONE, não só do botão,
+      e forçava width:32px em qualquer elemento — os selects ficaram com
+      44px de largura dentro de uma coluna de 150px) */
+  .insumos-toolbar button[aria-label='Gerenciar colunas visíveis'],
+  .insumos-toolbar button[aria-label='Exportar insumos em CSV'],
+  .insumos-toolbar button[aria-label='Limpar filtros'] {
+    width: 32px !important;
+    min-width: 32px !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .insumos-toolbar .w-11,
+  .insumos-toolbar .h-11 {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  /* os selects voltam a ocupar a coluna inteira */
+  .insumos-toolbar button[role='combobox'] {
+    width: 100% !important;
+  }
+  /* Seletor de colunas: borda BRANCA (pedido do dono em 19/11).
+     Fundo também branco, então o botão fica sem moldura visível — só o ícone. */
+  .insumos-toolbar button[aria-label='Gerenciar colunas visíveis'] {
+    border-color: #ffffff !important;
+    background-color: var(--card) !important;
+  }
+  .insumos-toolbar button[aria-label='Gerenciar colunas visíveis']:hover {
+    border-color: #ffffff !important;
+    background-color: var(--muted) !important;
+  }
+  .insumos-toolbar .w-11 > svg,
+  .insumos-toolbar .h-11 > svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  /* selects e botões de ação com o MESMO miolo branco */
+  .insumos-toolbar button[role='combobox'],
+  .insumos-toolbar button[aria-label='Gerenciar colunas visíveis'],
+  .insumos-toolbar button[aria-label='Exportar insumos em CSV'],
+  .insumos-toolbar button[aria-label='Limpar filtros'] {
+    background-color: var(--card) !important;
+    border-color: var(--border) !important;
+  }
+  /* canto igual em TODOS os controles da barra (input, selects e botões) */
+  .insumos-toolbar input,
+  .insumos-toolbar button[role='combobox'],
+  .insumos-toolbar button[aria-label='Filtrar por filial'],
+  .insumos-toolbar .h-11 {
+    border-radius: var(--radius) !important;
+  }
+  .insumos-toolbar button[aria-label='Filtrar por filial'] {
+    background-color: var(--card) !important;
+    border-color: var(--border) !important;
+  }
+
+  /* 5. DESEMPATE FINAL (ordem = prioridade com !important).
+        O seletor de colunas precisa da borda BRANCA — este bloco vem por
+        último de propósito, senão as regras de aparência acima o sobrescrevem. */
+  .insumos-toolbar button[aria-label='Gerenciar colunas visíveis'] {
+    border-color: #ffffff !important;
+    background-color: var(--card) !important;
+  }
+
+  /* ============================================================
+     TABELA DE INSUMOS — contenção e densidade (19/11/2026, v0.0.2106)
+     Dois defeitos MEDIDOS na produção:
+     (1) a tabela media 1268px dentro de um container de 1038px —
+         230px de rolagem horizontal, colunas cortadas à direita;
+     (2) o thead tinha 49px porque cada <th> tem um <button> com
+         min-h-[36px] (área de clique herdada do mobile): o cabeçalho
+         ficou mais alto que a linha de dado (37px).
+     Correção por POSIÇÃO (nth-child) em % somando 100%, e o botão de
+     ordenação encolhe para caber no th denso. Escopado em .insumos-table.
+     ============================================================ */
+  .insumos-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  .insumos-table > thead > tr > th,
+  .insumos-table > tbody > tr > td {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    overflow: hidden;
+  }
+  .insumos-table > thead > tr > th:nth-child(1),
+  .insumos-table > tbody > tr > td:nth-child(1) {
+    width: 4% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(2),
+  .insumos-table > tbody > tr > td:nth-child(2) {
+    width: 7% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(3),
+  .insumos-table > tbody > tr > td:nth-child(3) {
+    width: 24% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(4),
+  .insumos-table > tbody > tr > td:nth-child(4) {
+    width: 15% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(5),
+  .insumos-table > tbody > tr > td:nth-child(5) {
+    width: 8% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(6),
+  .insumos-table > tbody > tr > td:nth-child(6) {
+    width: 9% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(7),
+  .insumos-table > tbody > tr > td:nth-child(7) {
+    width: 7% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(8),
+  .insumos-table > tbody > tr > td:nth-child(8) {
+    width: 6% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(9),
+  .insumos-table > tbody > tr > td:nth-child(9) {
+    width: 9% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(10),
+  .insumos-table > tbody > tr > td:nth-child(10) {
+    width: 6% !important;
+  }
+  .insumos-table > thead > tr > th:nth-child(11),
+  .insumos-table > tbody > tr > td:nth-child(11) {
+    width: 5% !important;
+  }
+  /* o botão de ordenação não infla mais o cabeçalho */
+  .insumos-table > thead > tr > th > button {
+    min-height: 0 !important;
+    height: auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+  }
+  .insumos-table > thead > tr > th {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  /* célula de dado também não estoura a coluna */
+  .insumos-table > tbody > tr > td > * {
+    max-width: 100%;
+  }
+
+  /* Shared data table selected row wash styling */
+  tr[data-state='selected'],
+  tr[aria-selected='true'] {
+    background-color: var(--table-row-selected-bg);
+  }
+  tr[data-state='selected']:hover,
+  tr[aria-selected='true']:hover {
+    background-color: var(--table-row-selected-hover-bg);
+  }
+
+  /* toast slide in from bottom-right */
+  @keyframes insumos-toast-in {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes insumos-toast-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  .insumos-toast-in {
+    animation: insumos-toast-in 300ms ease-out;
+  }
+
+  .insumos-toast-out {
+    animation: insumos-toast-out 200ms ease-out;
+  }
+
+  /* editable cell spinner */
+  @keyframes insumos-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .insumos-spin {
+    animation: insumos-spin 0.6s linear infinite;
+  }
+
+  /* catalogos scope: reuse insumos animations (shimmer, shake, toast, spin) */
+  .catalogos-skeleton {
+    background-image: linear-gradient(90deg, var(--muted) 0%, var(--card) 50%, var(--muted) 100%);
+    background-size: 200% 100%;
+    animation: insumos-shimmer 1.5s ease-in-out infinite;
+  }
+  .catalogos-shake {
+    animation: insumos-shake 200ms ease-in-out;
+  }
+
+  @keyframes shake-300 {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20%,
+    60% {
+      transform: translateX(-3px);
+    }
+    40%,
+    80% {
+      transform: translateX(3px);
+    }
+  }
+
+  .animate-shake {
+    animation: shake-300 300ms ease-in-out;
+  }
+  .catalogos-toast-in {
+    animation: insumos-toast-in 300ms ease-out;
+  }
+  .catalogos-toast-out {
+    animation: insumos-toast-out 200ms ease-out;
+  }
+  .catalogos-spin {
+    animation: insumos-spin 0.6s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .catalogos-skeleton,
+    .catalogos-shake,
+    .catalogos-toast-in,
+    .catalogos-toast-out,
+    .catalogos-spin,
+    .animate-shake {
+      animation: none !important;
+    }
+  }
+
+  /* respect reduced motion: disable all insumos animations */
+  @media (prefers-reduced-motion: reduce) {
+    .insumos-skeleton,
+    .insumos-shake,
+    .insumos-toast-in,
+    .insumos-toast-out,
+    .insumos-spin,
+    .insumos-pulse,
+    .animate-fade-in,
+    .animate-fade-out,
+    .animate-fade-in-up,
+    .animate-fade-in-down,
+    .animate-fade-out-up,
+    .animate-fade-out-down,
+    .animate-slide-up,
+    .animate-slide-down,
+    .animate-float,
+    .animate-spotlight,
+    .animate-accordion-down,
+    .animate-accordion-up {
+      animation: none !important;
+    }
+    .contagens-card,
+    .contagens-card:hover {
+      transform: none !important;
+      transition: none !important;
+    }
+    .insumos-mobile-chevron {
+      transform: none !important;
+      transition: none !important;
+    }
   }
 }

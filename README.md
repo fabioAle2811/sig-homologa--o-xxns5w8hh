@@ -109,6 +109,31 @@ Este template inclui uma biblioteca completa de componentes Shadcn UI baseados e
 - **TypeScript**: Tipagem estática
 - **Oxlint**: Linter extremamente rápido
 - **Oxfmt**: Formatação automática de código
+- **Vitest**: Suite unificada de testes automatizados (`src/**/*.test.ts`)
+
+### 🛡️ Portão Obrigatório de QA (QA Gate)
+Todo ciclo de desenvolvimento e entrega deve executar obrigatoriamente a suite de testes através do comando `npm test` (`vitest run src/**/*.test.ts`).
+**Qualquer teste que falhar bloqueia o commit e o version bump exatamente como uma falha de lint (`oxlint`) ou typecheck (`tsc`).**
+
+#### CERBERO RULES SYNC
+Toda entrega que introduz, altera ou revoga uma regra de negócio deve sincronizar a coleção `regras_negocio` na mesma rodada, como passo final antes do commit.
+**Esta regra possui a mesma severidade e durabilidade do Portão de QA: seu descumprimento bloqueia o commit e o version bump.**
+
+#### 🛡️ CADASTROS FIRST
+Regras permanentes de governança para dados de negócio:
+
+1. Qualquer valor que represente dado de negócio e que um administrador pudesse razoavelmente precisar mudar deve ser lido de uma coleção de gestão em Cadastros, nunca escrito como array ou objeto literal dentro do código-fonte.
+2. Se tal coleção não existir, a entrega deve criar a coleção em vez de deixar os valores hardcoded.
+3. Um valor que apenas descreve um estado fixo de um fluxo, que muda junto com o código, deve ser um campo Select na própria coleção, nunca um array literal.
+4. Configuração técnica como timeouts, limites de página, rotas e valores de estilo estão fora do escopo desta regra.
+5. Qualquer lista que aparece em mais de um arquivo é defeito por definição e deve ser consolidada em uma única fonte de verdade antes do commit.
+6. Quando existir um mapeamento entre dois sistemas, esse mapeamento mora como campo dentro do registro da coleção e nunca deve ser duplicado como mapa local dentro de um hook de ingestão.
+
+Consequências operacionais:
+
+1. Dado de negócio hardcoded é defeito com a mesma severidade de um teste falhando: bloqueia o commit e o version bump.
+2. Toda entrega que substituir uma lista hardcoded por leitura de coleção deve registrar os arquivos migrados e a nova fonte de verdade na coleção regras_negocio na mesma entrega.
+3. O lugar correto para consolidar uma lista de negócio é a própria coleção de gestão, nunca um novo arquivo de constantes central, porque um arquivo de constantes move a duplicação em vez de removê-la.
 
 ## 🔄 Workflow de Desenvolvimento
 
@@ -116,9 +141,10 @@ Este template inclui uma biblioteca completa de componentes Shadcn UI baseados e
 2. Inicie o servidor de desenvolvimento: `npm start`
 3. Faça suas alterações
 4. Verifique o código: `npm run lint`
-5. Formate o código: `npm run format`
-6. Crie a build: `npm run build`
-7. Visualize a build: `npm run preview`
+5. Execute os testes: `npm test` (bloqueante se algum falhar)
+6. Formate o código: `npm run format`
+7. Crie a build: `npm run build`
+8. Visualize a build: `npm run preview`
 
 ## 📦 Build e Deploy
 
