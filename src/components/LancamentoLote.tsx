@@ -9201,6 +9201,75 @@ export function LancamentoLote({
     isCreationFlow,
   ])
 
+  // GRADE DE PARCELAS NA EDIÇÃO (Fábio, 16/12/2026).
+  //
+  // DEFEITO: em edição a grade ficava presa ao estado da abertura. Pedir parcelas num
+  // lançamento sem parcelamento não abria a grade; reduzir parcelas não encolhia; excluir
+  // um item não refazia os valores (o Salvar travava por divergência). E a lista de
+  // edição é um item POR REGISTRO (item x parcela), enquanto o Recalcular a trata como
+  // uma entrada por parcela — daí R$ 43,86 = 131,58 / 3 no lote BRF 16944148.
+  //
+  // REGRA: quando o USUÁRIO muda o nº de parcelas ou o total do lote (item novo,
+  // excluído, valor alterado), a grade é refeita POR PARCELA do lote: valores divididos
+  // por igual (resíduo na última), as parcelas que já existiam mantêm vencimento e
+  // competência, as novas seguem a cascata. Valor digitado à mão sobrevive enquanto nem
+  // o nº de parcelas nem o total mudarem. Lote com parcela paga não recalcula sozinho.
+  // A base é capturada quando a abertura termina — abrir nunca recalcula nada.
+  const baseGradeEdicaoRef = useRef<{ n: number; total: number } | null>(null)
+  useEffect(() => {
+    if (!open || isCreationFlow || loadingEditData) {
+      baseGradeEdicaoRef.current = null
+      return
+    }
+    const n = installmentCascade.length
+    const base = baseGradeEdicaoRef.current
+    if (!base) {
+      baseGradeEdicaoRef.current = { n, total: batchTotal }
+      return
+    }
+    const mudouN = n !== base.n
+    const mudouTotal = Math.abs(batchTotal - base.total) > 0.005
+    if (!mudouN && !mudouTotal) return
+    baseGradeEdicaoRef.current = { n, total: batchTotal }
+    if (isLiquidado || isRateioParcelaEdit) return
+    const defaultCompetencia =
+      header.data && header.data.trim() !== '' ? header.data.slice(0, 10) : null
+    setEditableParcelas((prev) => {
+      if (n <= 1) return mudouN ? [] : prev
+      const porNumero = new Map<number, (typeof prev)[number]>()
+      prev.forEach((p, i) => {
+        const num = Number(p.numero) || i + 1
+        if (!porNumero.has(num)) porNumero.set(num, p)
+      })
+      const existentes = Array.from(porNumero.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([, p]) => p)
+      return installmentCascade.map((c, i) => ({
+        numero: c.parcela_atual,
+        vencimento: existentes[i]?.vencimento ?? c.vencimento,
+        data_competencia: existentes[i]?.data_competencia ?? defaultCompetencia,
+        valor: c.valor,
+        edited: false,
+      }))
+    })
+    setManuallyEditedParcelas(new Set())
+    setManuallyValuedParcelas(new Set())
+    setManuallyDatedParcelas(new Set())
+    setManuallyVctoParcelas(new Set())
+    setHasPreservedManualEdits(false)
+    setParcelaValueDrafts({})
+    setParcelaDateDrafts({})
+  }, [
+    open,
+    isCreationFlow,
+    loadingEditData,
+    installmentCascade,
+    batchTotal,
+    isLiquidado,
+    isRateioParcelaEdit,
+    header.data,
+  ])
+
   // Reset editable parcelas and manual edits when modal closes or switches record
   useEffect(() => {
     if (!open) {
@@ -10420,12 +10489,20 @@ export function LancamentoLote({
             // já usa e que gerou os valores gravados hoje. Medido nos 71 lotes:
             // com arredondamento simples, 6 linhas divergiam por centavos
             // (R$ 3.583,41 x 3.583,37); com o resíduo, 811 de 811 batem exato.
-            const parcelaDoGridDoItem = (numero: number, indice: number) =>
-              editableParcelas.find(
-                (p) =>
-                  p.numero === numero ||
-                  (p.numero !== undefined && Number(p.numero) === Number(numero)),
-              ) ?? editableParcelas[indice]
+            // 16/12/2026 — em edição a grade traz UMA entrada por registro (item x
+            // parcela). O `find` pegava a parte de UM item como se fosse a parcela do
+            // lote, e a proporção saía errada (lote BRF 16944148: 13,61 + 30,25 na
+            // parcela 1 em vez de 141,36). A parcela do lote é a SOMA das entradas do
+            // mesmo número; datas vêm da primeira.
+            const parcelaDoGridDoItem = (numero: number, indice: number) => {
+              const doNumero = editableParcelas.filter(
+                (p) => p.numero !== undefined && Number(p.numero) === Number(numero),
+              )
+              if (doNumero.length === 0) return editableParcelas[indice]
+              if (doNumero.length === 1) return doNumero[0]
+              const soma = doNumero.reduce((acc, p) => acc + (Number(p.valor) || 0), 0)
+              return { ...doNumero[0], valor: Math.round(soma * 100) / 100 }
+            }
 
             let somaDoGridNoLote = 0
             editableParcelas.forEach((p) => {
@@ -12739,9 +12816,23 @@ export function LancamentoLote({
                               onChange={(e) => {
                                 const masked = formatBRDateMask(e.target.value)
                                 const iso = brToIsoDate(masked)
+                                // 16/12/2026: o 1º vencimento era ignorado — a cascata parte do
+                                // Vcto do cabeçalho, e só o Vcto espelhava no 1º vencimento. Os
+                                // dois são a mesma data: agora o espelho vale nos dois sentidos.
+                                if (iso) {
+                                  userEditedVctoLoteRef.current = true
+                                  setIsVctoLoteAuto(false)
+                                }
                                 setHeader((prev) => ({
                                   ...prev,
                                   primeiro_vencimento: iso || masked,
+                                  ...(iso
+                                    ? {
+                                        vencimento: iso,
+                                        vencimento_lote: iso,
+                                        vencimento_lote_display: isoToBRDateShort(iso),
+                                      }
+                                    : {}),
                                 }))
                                 setHeaderErrors((prev) => {
                                   const copy = { ...prev }
