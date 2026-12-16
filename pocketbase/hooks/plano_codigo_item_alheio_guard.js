@@ -21,7 +21,7 @@ onRecordCreateRequest((e) => {
         .toLowerCase()
         .replace(/\s+/g, ' ')
       try {
-        t = t.normalize('NFD').replace(/[̀-ͯ]/g, '')
+        t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       } catch (_) {}
       return t
     }

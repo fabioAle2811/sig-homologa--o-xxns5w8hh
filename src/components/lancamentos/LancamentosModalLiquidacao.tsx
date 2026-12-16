@@ -159,7 +159,7 @@ export function LancamentosModalLiquidacao({
                 const nat = String(cur.natureza ?? '')
                   .trim()
                   .toLowerCase()
-                const norm = nat.normalize('NFD').replace(/[̀-ͯ]/g, '')
+                const norm = nat.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
                 const isCredito =
                   norm === 'credito' ||
                   (norm !== 'debito' && String(cur.tipo ?? '').trim() === 'Credito')

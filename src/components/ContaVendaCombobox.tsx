@@ -23,7 +23,7 @@ import { listarContasVenda, type ContaVenda } from '@/services/cardapio'
 function normalizar(s: string): string {
   return s
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 }
 
