@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   encontrarParesEGruposConciliacao,
   getDaysDiff,
+  valorQueCircula,
   type ItemConciliacaoLancamento,
   type ItemConciliacaoMovimento,
 } from './conciliacao-agregada'
@@ -1055,5 +1056,90 @@ describe('conciliacao-agregada', () => {
       expect(pair2?.movimentoId).toBe('mov-exact-2')
       expect(pair2?.lancamentoIds).toEqual(['lanc-exact-2'])
     })
+  })
+})
+
+describe('valor que circula no banco (caso Mútuo10112025SD, 22/10/2026)', () => {
+  const base = { tipo: 'Credito', data: '2026-10-22', data_liquidacao: '2026-10-22' }
+  const lancs = [
+    { ...base, id: 'u1', valor: 1139.29, valor_liquidacao: 1139.29, liquidacao_id: 'liq_a' },
+    ...[1, 2, 3, 4].map((i) => ({
+      ...base,
+      id: `g4_${i}`,
+      valor: 1302.28,
+      valor_liquidacao: 1302.28,
+      liquidacao_id: 'liq_b',
+    })),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
+      ...base,
+      id: `g9_${i}`,
+      valor: 5553.91,
+      valor_liquidacao: 5553.91,
+      liquidacao_id: 'liq_c',
+    })),
+    // liquidado com R$ 0,05 de desconto: a face é 5.553,91, o banco viu 5.553,86
+    { ...base, id: 'g9_9', valor: 5553.91, valor_liquidacao: 5553.86, liquidacao_id: 'liq_c' },
+  ]
+  const mov = { id: 'm1', valor: 56333.55, tipo: 'Credito', data: '2026-10-22' }
+
+  it('forma o grupo N→1 pelo valor liquidado, não pelo valor de face', () => {
+    const pares = encontrarParesEGruposConciliacao(
+      new Set(lancs.map((l) => l.id)),
+      new Set(['m1']),
+      lancs,
+      [mov],
+    )
+    expect(pares).toHaveLength(1)
+    expect(pares[0].movimentoId).toBe('m1')
+    expect(new Set(pares[0].lancamentoIds)).toEqual(new Set(lancs.map((l) => l.id)))
+  })
+
+  it('ajuste de liquidação vale zero; valor_liquidacao zerado cai no valor', () => {
+    expect(
+      valorQueCircula({ valor: 0.05, valor_liquidacao: 0, tipo_origem: 'ajuste_liquidacao' }),
+    ).toBe(0)
+    expect(valorQueCircula({ valor: -10, valor_liquidacao: 0 })).toBe(10)
+    expect(valorQueCircula({ valor: 5553.91, valor_liquidacao: 5553.86 })).toBe(5553.86)
+  })
+})
+
+describe('pares 1:1 com diferença de 1 centavo (caso Sicredi 15/12/2026)', () => {
+  // PIX R58-028 85,53 x extrato 85,52 e PIX R58-000 103,00 x extrato 103,01.
+  // A soma fecha (188,53) e a passada M×N mandava os dois lançamentos contra
+  // cada movimento; o servidor recusava 188,53 x 103,01.
+  const lancs: ItemConciliacaoLancamento[] = [
+    { id: 'r58-028', valor: 85.53, tipo: 'Credito', data: '2026-12-15' },
+    { id: 'r58-000', valor: 103.0, tipo: 'Credito', data: '2026-12-15' },
+  ]
+  const movs: ItemConciliacaoMovimento[] = [
+    { id: 'pix-driele', valor: 85.52, tipo: 'Credito', data: '2026-12-15' },
+    { id: 'pix-raquel', valor: 103.01, tipo: 'Credito', data: '2026-12-15' },
+  ]
+
+  it('forma dois pares 1:1, um lançamento por movimento', () => {
+    const pares = encontrarParesEGruposConciliacao(
+      new Set(['r58-028', 'r58-000']),
+      new Set(['pix-driele', 'pix-raquel']),
+      lancs,
+      movs,
+    )
+    expect(pares).toHaveLength(2)
+    const porMov = Object.fromEntries(pares.map((p) => [p.movimentoId, p.lancamentoIds]))
+    expect(porMov['pix-driele']).toEqual(['r58-028'])
+    expect(porMov['pix-raquel']).toEqual(['r58-000'])
+    expect(pares.every((p) => !p.isGroup)).toBe(true)
+  })
+
+  it('não casa quando a diferença passa de 1 centavo', () => {
+    const pares = encontrarParesEGruposConciliacao(
+      new Set(['r58-028', 'r58-000']),
+      new Set(['pix-driele', 'pix-raquel']),
+      [
+        { id: 'r58-028', valor: 85.6, tipo: 'Credito', data: '2026-12-15' },
+        { id: 'r58-000', valor: 103.0, tipo: 'Credito', data: '2026-12-15' },
+      ],
+      movs,
+    )
+    expect(pares.some((p) => p.movimentoId === 'pix-driele' && !p.isGroup)).toBe(false)
   })
 })

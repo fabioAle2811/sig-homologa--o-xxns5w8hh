@@ -16,3 +16,17 @@ esvaziadas depois de aplicadas em produção. Por isso a homologação nasce de 
 GET /backend/v1/sonda/esquema. As 509 antigas ficam em `pocketbase/_migracoes_historicas/`
 só como registro. Migrações novas (1733000047 em diante) entram em `pocketbase/migrations/`
 aqui primeiro, são testadas, e só então vão para produção.
+
+## Como o código chega aqui (descoberto e testado em 16/12/2026)
+
+O botão de sincronizar do Skip é de mão dupla: se o `main` do GitHub tem commits que o Skip não tem,
+ele faz um merge ("Merge commit '…' into main") e só depois envia.
+
+1. Antes de começar, sincronizar no Skip — o GitHub fica igual ao Skip e o commit novo nasce em cima dele.
+2. O agente faz o commit no clone, confere tipos, testes e build, e envia ao `main` do GitHub.
+3. O dono clica em sincronizar no Skip. O merge vira uma versão nova, mas **sem build**.
+4. O agente roda o apply (build) pelo MCP; o dono publica.
+5. Sincronizar de novo para o GitHub receber o commit de build e servir de conferência.
+
+Migrações da produção não vêm para cá (a base daqui é `1700000100..110` + as próprias);
+só `src/` e `pocketbase/hooks/`. `src/lib/pocketbase/schema.json` é desta base e não se copia.

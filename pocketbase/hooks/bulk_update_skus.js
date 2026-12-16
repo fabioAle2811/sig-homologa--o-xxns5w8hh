@@ -40,8 +40,14 @@ routerAdd(
       'fornecedor',
       'item_pai',
       'fator_derivacao',
-      'conta_estoque',
     ]
+    // 16/12/2026: conta_estoque saiu — Controla Estoque é definido no Plano de Contas
+    // (estoque_controla_espelho_plano.js); o item só espelha a conta.
+    if (field === 'conta_estoque') {
+      return e.json(400, {
+        error: 'Controla Estoque é definido no Plano de Contas. Altere na conta de cada item.',
+      })
+    }
     if (ALLOWED.indexOf(field) === -1) {
       return e.json(400, { error: 'Campo inválido para edição em massa' })
     }

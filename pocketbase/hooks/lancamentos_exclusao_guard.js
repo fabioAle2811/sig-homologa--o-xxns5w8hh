@@ -44,6 +44,38 @@ onRecordDeleteRequest((e) => {
       )
     }
 
+    // COMPENSAÇÃO (16/12/2026): settlement_itens tem relação OBRIGATÓRIA com o lançamento.
+    // Sem esta checagem o banco recusava com "Failed to delete record... required relation
+    // reference" e a tela mostrava só "Não foi possível excluir". Agora diz qual compensação.
+    var itensComp = []
+    try {
+      itensComp = e.app.findRecordsByFilter('settlement_itens', 'lancamento = {:id}', '', 1, 0, {
+        id: record.id,
+      })
+    } catch (_) {
+      itensComp = []
+    }
+    if (itensComp && itensComp.length > 0) {
+      var refComp = ''
+      var statusComp = ''
+      try {
+        var comp = e.app.findRecordById('settlements', itensComp[0].getString('settlement'))
+        refComp = String(comp.getString('referencia') || comp.id)
+        statusComp = String(comp.getString('status') || '')
+      } catch (_) {
+        refComp = itensComp[0].getString('settlement')
+      }
+      console.log(
+        '[lancamentos_exclusao_guard] bloqueado=true id=' + record.id + ' compensacao=' + refComp,
+      )
+      throw new BadRequestError(
+        'Lançamento faz parte da compensação ' +
+          refComp +
+          (statusComp ? ' (' + statusComp + ')' : '') +
+          '. Cancele a compensação e remova este item dela antes de excluir.',
+      )
+    }
+
     console.log('[lancamentos_exclusao_guard] bloqueado=false id=' + record.id)
   } catch (err) {
     if (

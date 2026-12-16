@@ -1794,6 +1794,9 @@ function CreateContaModal({
   // fora da faixa do grupo é a causa de a conta nascer sem item.
   const [codigoSugerido, setCodigoSugerido] = useState<string>('')
   const [faixas, setFaixas] = useState<FaixaGrupo[]>([])
+  // Códigos já usados por INSUMOS e PRODUTOS (ativos ou não). Caso Mel x Hortelã 3014816
+  // (16/12/2026): um item morto cuja conta tem outro número deixava o código "parecendo livre".
+  const [codigosItens, setCodigosItens] = useState<number[]>([])
   const [nome, setNome] = useState<string>('')
   const [nivel, setNivel] = useState<number>(1)
   const [contaPaiId, setContaPaiId] = useState<string>('')
@@ -1884,7 +1887,7 @@ function CreateContaModal({
       if (faixa) {
         // Ativos e inativos contam: reaproveitar código de conta inativa
         // confundiria o histórico de lançamentos.
-        const livre = proximoCodigoNaFaixa(faixa, todosCodigos)
+        const livre = proximoCodigoNaFaixa(faixa, [...todosCodigos, ...codigosItens])
         return livre === null ? '' : String(livre)
       }
 
@@ -1910,7 +1913,7 @@ function CreateContaModal({
       }
       return String(targetChave + 1)
     },
-    [existingItems, faixas],
+    [existingItems, faixas, codigosItens],
   )
 
   // Quando o nível muda (quando manual, isto é, sem conta pai selecionada)
@@ -1996,6 +1999,18 @@ function CreateContaModal({
         if (vivo) setFaixas(lista)
       } catch (errFaixa) {
         console.warn('[plano_contas] não foi possível carregar as faixas de grupo:', errFaixa)
+      }
+      try {
+        const [skus, prods] = await Promise.all([
+          pb.collection('skus').getFullList({ fields: 'codigo', requestKey: null }),
+          pb.collection('produtos').getFullList({ fields: 'codigo', requestKey: null }),
+        ])
+        const cods = [...skus, ...prods]
+          .map((r) => Number((r as { codigo?: unknown }).codigo))
+          .filter((n) => Number.isFinite(n) && n > 0)
+        if (vivo) setCodigosItens(cods)
+      } catch (errItens) {
+        console.warn('[plano_contas] não foi possível carregar os códigos de itens:', errItens)
       }
     })()
     return () => {
