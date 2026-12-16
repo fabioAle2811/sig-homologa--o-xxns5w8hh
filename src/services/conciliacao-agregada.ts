@@ -36,6 +36,26 @@ export interface GrupoConciliacaoNpara1 {
 // fazer com ele (aqui: endpoint conciliar-sem-extrato).
 export const SEM_MOVIMENTO_SENTINELA = '__sem_movimento__'
 
+/**
+ * VALOR QUE CIRCULA NO BANCO (16/12/2026) — a mesma regra do servidor
+ * (conciliar_movimento.js), do painel da Conciliação e da regra do Hades "Grupos por
+ * liquidacao_id somam saldo líquido assinado": valor_liquidacao quando > 0, senão |valor|;
+ * "Ajuste de liquidação" (tipo_origem = ajuste_liquidacao) vale 0 — o dinheiro já está
+ * no valor_liquidacao do título. Antes as passadas 0, 2, 3 e 4 casavam pelo valor de
+ * FACE: um título liquidado com desconto/acréscimo nunca fechava com o extrato (caso
+ * Mútuo10112025SD, 22/10/2026: 56.333,60 de face x 56.333,55 no banco).
+ */
+export function valorQueCircula(l: {
+  valor?: number | null
+  valor_liquidacao?: number | null
+  tipo_origem?: string | null
+}): number {
+  const origem = typeof l.tipo_origem === 'string' ? l.tipo_origem.trim().toLowerCase() : ''
+  if (origem === 'ajuste_liquidacao') return 0
+  const vl = Number(l.valor_liquidacao || 0)
+  return vl > 0 ? Math.abs(vl) : Math.abs(Number(l.valor || 0))
+}
+
 export function parseDateOnly(val: string | null | undefined): Date | null {
   if (!val) return null
   const cleaned = val.slice(0, 10)
@@ -109,10 +129,7 @@ export function encontrarParesEGruposConciliacao(
     if (payingMembers.length === 0) continue
 
     const groupSignedSumCents = payingMembers.reduce((acc, m) => {
-      const rawVal =
-        m.valor_liquidacao !== undefined && m.valor_liquidacao !== null
-          ? m.valor_liquidacao
-          : m.valor
+      const rawVal = valorQueCircula(m)
       const absCents = Math.round(Math.abs(Number(rawVal || 0)) * 100)
       return m.tipo === 'Credito' ? acc + absCents : acc - absCents
     }, 0)
@@ -153,14 +170,8 @@ export function encontrarParesEGruposConciliacao(
     if (matchedMov) {
       // Ordena por maior valor para definir o lançamento principal
       const sortedByVal = [...groupMembers].sort((a, b) => {
-        const valA =
-          a.valor_liquidacao !== undefined && a.valor_liquidacao !== null
-            ? a.valor_liquidacao
-            : a.valor
-        const valB =
-          b.valor_liquidacao !== undefined && b.valor_liquidacao !== null
-            ? b.valor_liquidacao
-            : b.valor
+        const valA = valorQueCircula(a)
+        const valB = valorQueCircula(b)
         return Math.abs(Number(valB || 0)) - Math.abs(Number(valA || 0))
       })
 
@@ -206,10 +217,7 @@ export function encontrarParesEGruposConciliacao(
     if (payingMembers.length === 0) continue
 
     const groupSignedSumCents = payingMembers.reduce((acc, m) => {
-      const rawVal =
-        m.valor_liquidacao !== undefined && m.valor_liquidacao !== null
-          ? m.valor_liquidacao
-          : m.valor
+      const rawVal = valorQueCircula(m)
       const absCents = Math.round(Math.abs(Number(rawVal || 0)) * 100)
       return m.tipo === 'Credito' ? acc + absCents : acc - absCents
     }, 0)
@@ -255,14 +263,8 @@ export function encontrarParesEGruposConciliacao(
     // Propor o match quando o saldo líquido dos lançamentos for igual ao dos movimentos dentro de ±0,01 (1 centavo)
     if (Math.abs(groupSignedSumCents - movsSignedSumCents) <= 1) {
       const sortedByVal = [...unallocatedGroupMembers].sort((a, b) => {
-        const valA =
-          a.valor_liquidacao !== undefined && a.valor_liquidacao !== null
-            ? a.valor_liquidacao
-            : a.valor
-        const valB =
-          b.valor_liquidacao !== undefined && b.valor_liquidacao !== null
-            ? b.valor_liquidacao
-            : b.valor
+        const valA = valorQueCircula(a)
+        const valB = valorQueCircula(b)
         return Math.abs(Number(valB || 0)) - Math.abs(Number(valA || 0))
       })
 
@@ -310,9 +312,7 @@ export function encontrarParesEGruposConciliacao(
 
       if (dateValidMovs.length >= 2) {
         const lancSignVal =
-          singleLanc.tipo === 'Credito'
-            ? Math.abs(Number(singleLanc.valor || 0))
-            : -Math.abs(Number(singleLanc.valor || 0))
+          singleLanc.tipo === 'Credito' ? valorQueCircula(singleLanc) : -valorQueCircula(singleLanc)
 
         const signedSumMovs = dateValidMovs.reduce((acc, m) => {
           const v = Math.abs(Number(m.valor || 0))
@@ -366,7 +366,7 @@ export function encontrarParesEGruposConciliacao(
 
   for (const l of remainingLancs) {
     if (usedLancs.has(l.id)) continue
-    const lVal = Math.round(Math.abs(Number(l.valor || 0)) * 100)
+    const lVal = Math.round(valorQueCircula(l) * 100)
     const matchIndex = remainingMovs.findIndex(
       (m) => !usedMovs.has(m.id) && Math.round(Math.abs(Number(m.valor || 0)) * 100) === lVal,
     )
@@ -406,7 +406,7 @@ export function encontrarParesEGruposConciliacao(
       if (candidateLancs.length < 2) continue
 
       const totalCandidatesValCents = candidateLancs.reduce(
-        (acc, l) => acc + Math.round(Math.abs(Number(l.valor || 0)) * 100),
+        (acc, l) => acc + Math.round(valorQueCircula(l) * 100),
         0,
       )
 
@@ -450,7 +450,7 @@ export function encontrarParesEGruposConciliacao(
 
           for (let i = startIndex; i < sortedCandidates.length; i++) {
             const item = sortedCandidates[i]
-            const itemValCents = Math.round(Math.abs(Number(item.valor || 0)) * 100)
+            const itemValCents = Math.round(valorQueCircula(item) * 100)
             if (currentSumCents + itemValCents > movValCents + 1) {
               continue
             }
@@ -499,7 +499,7 @@ export function encontrarParesEGruposConciliacao(
 
     if (mov && selectedLancs.length >= 2) {
       const sumLancs = selectedLancs.reduce((acc, l) => {
-        const v = Math.abs(Number(l.valor || 0))
+        const v = valorQueCircula(l)
         return l.tipo === 'Credito' ? acc + v : acc - v
       }, 0)
       const movSignVal =
@@ -568,7 +568,7 @@ export function encontrarParesEGruposConciliacao(
 
   if (targetLanc && targetMovs.length >= 1) {
     const lanc = targetLanc
-    const lancValCents = Math.round(Math.abs(Number(lanc.valor || 0)) * 100)
+    const lancValCents = Math.round(valorQueCircula(lanc) * 100)
     const lancDateStr = lanc.data_liquidacao
       ? (lanc.data_liquidacao ?? '').slice(0, 10)
       : (lanc.data ?? '').slice(0, 10)
@@ -622,10 +622,7 @@ export function encontrarParesEGruposConciliacao(
         // Caso C: reconciliação por saldo líquido com sinal (Crédito +, Débito -)
         // Se a soma líquida com sinal dos movimentos válidos por data estiver dentro de ±0,01 do
         // valor com sinal do lançamento, cria um par por movimento apontando para o mesmo lançamento.
-        const lancSignVal =
-          lanc.tipo === 'Credito'
-            ? Math.abs(Number(lanc.valor || 0))
-            : -Math.abs(Number(lanc.valor || 0))
+        const lancSignVal = lanc.tipo === 'Credito' ? valorQueCircula(lanc) : -valorQueCircula(lanc)
 
         const signedSumMovs = dateValidMovs.reduce((acc, m) => {
           const v = Math.abs(Number(m.valor || 0))
@@ -645,6 +642,58 @@ export function encontrarParesEGruposConciliacao(
           }
           usedLancs.add(lanc.id)
         }
+      }
+    }
+  }
+
+  // 6.5. Pares 1:1 com diferença de até 1 centavo (Fábio, 16/12/2026).
+  // Caso real (Sicredi, 15/12): PIX R58-028 R$ 85,53 x extrato 85,52 e PIX R58-000
+  // R$ 103,00 x extrato 103,01. A soma fecha (188,53), mas nenhum par é exato, e a
+  // passada 7 mandava TODOS os lançamentos contra CADA movimento — o servidor
+  // (conciliar_movimento.js) confere movimento a movimento e recusava 188,53 x 103,01.
+  // Aqui: entre os restantes, casa 1:1 o par mais próximo (mesmo tipo, |dif| <= 1
+  // centavo, data <= 3 dias), do menor para o maior desvio. Só roda sobre o que as
+  // passadas anteriores não resolveram; o que sobrar ainda segue para a 7.
+  {
+    const restL = lancamentos.filter((l) => selectedLancamentoIds.has(l.id) && !usedLancs.has(l.id))
+    const restM = movimentos.filter((m) => selectedMovimentoIds.has(m.id) && !usedMovs.has(m.id))
+    if (restL.length >= 1 && restM.length >= 1 && !(restL.length === 1 && restM.length === 1)) {
+      const candidatos: Array<{
+        l: ItemConciliacaoLancamento
+        m: ItemConciliacaoMovimento
+        dif: number
+        dias: number
+      }> = []
+      for (const l of restL) {
+        const orig = typeof l.tipo_origem === 'string' ? l.tipo_origem.trim().toLowerCase() : ''
+        if (orig === 'ajuste_liquidacao') continue
+        const lCents = Math.round(Math.abs(valorQueCircula(l)) * 100)
+        const lDate = l.data_liquidacao
+          ? (l.data_liquidacao ?? '').slice(0, 10)
+          : (l.data ?? '').slice(0, 10)
+        for (const m of restM) {
+          if (m.tipo && l.tipo && m.tipo !== l.tipo) continue
+          const mCents = Math.round(Math.abs(Number(m.valor || 0)) * 100)
+          const dif = Math.abs(lCents - mCents)
+          if (dif > 1) continue
+          const mDate = m.data ? m.data.slice(0, 10) : ''
+          const dias = lDate && mDate ? getDaysDiff(lDate, mDate) : 999
+          if (dias > 3) continue
+          candidatos.push({ l, m, dif, dias })
+        }
+      }
+      candidatos.sort((a, b) => a.dif - b.dif || a.dias - b.dias)
+      for (const c of candidatos) {
+        if (usedLancs.has(c.l.id) || usedMovs.has(c.m.id)) continue
+        pairs.push({
+          lancamentoId: c.l.id,
+          lancamentoIds: [c.l.id],
+          movimentoId: c.m.id,
+          isSuggestion: false,
+          isGroup: false,
+        })
+        usedLancs.add(c.l.id)
+        usedMovs.add(c.m.id)
       }
     }
   }
@@ -670,10 +719,7 @@ export function encontrarParesEGruposConciliacao(
 
     if (payingLancs.length >= 2) {
       const lancsSignedSumCents = payingLancs.reduce((acc, l) => {
-        const rawVal =
-          l.valor_liquidacao !== undefined && l.valor_liquidacao !== null
-            ? l.valor_liquidacao
-            : l.valor
+        const rawVal = valorQueCircula(l)
         const absCents = Math.round(Math.abs(Number(rawVal || 0)) * 100)
         return l.tipo === 'Credito' ? acc + absCents : acc - absCents
       }, 0)
@@ -711,14 +757,8 @@ export function encontrarParesEGruposConciliacao(
         if (allMovsDateValid) {
           // Ordena lançamentos por maior valor para determinar o lançamento principal
           const sortedLancs = [...finalRemainingLancs].sort((a, b) => {
-            const valA =
-              a.valor_liquidacao !== undefined && a.valor_liquidacao !== null
-                ? a.valor_liquidacao
-                : a.valor
-            const valB =
-              b.valor_liquidacao !== undefined && b.valor_liquidacao !== null
-                ? b.valor_liquidacao
-                : b.valor
+            const valA = valorQueCircula(a)
+            const valB = valorQueCircula(b)
             return Math.abs(Number(valB || 0)) - Math.abs(Number(valA || 0))
           })
 
@@ -766,24 +806,15 @@ export function encontrarParesEGruposConciliacao(
 
     if (payingSemMov.length >= 2) {
       const signedSumSemMovCents = payingSemMov.reduce((acc, l) => {
-        const rawVal =
-          l.valor_liquidacao !== undefined && l.valor_liquidacao !== null
-            ? l.valor_liquidacao
-            : l.valor
+        const rawVal = valorQueCircula(l)
         const absCents = Math.round(Math.abs(Number(rawVal || 0)) * 100)
         return l.tipo === 'Credito' ? acc + absCents : acc - absCents
       }, 0)
 
       if (Math.abs(signedSumSemMovCents) <= 1) {
         const sortedSemMov = [...payingSemMov].sort((a, b) => {
-          const valA =
-            a.valor_liquidacao !== undefined && a.valor_liquidacao !== null
-              ? a.valor_liquidacao
-              : a.valor
-          const valB =
-            b.valor_liquidacao !== undefined && b.valor_liquidacao !== null
-              ? b.valor_liquidacao
-              : b.valor
+          const valA = valorQueCircula(a)
+          const valB = valorQueCircula(b)
           return Math.abs(Number(valB || 0)) - Math.abs(Number(valA || 0))
         })
 

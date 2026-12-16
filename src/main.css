@@ -1007,6 +1007,14 @@
    numa unica coluna (a Descricao chegou a 758px de vazio numa tela de
    1517px). Em % todas as colunas escalam juntas: sem vazio e sem rolagem,
    em qualquer largura de monitor. */
+  /* ORDEM NOVA (16/12/2026): FILIAL passou a ser a 1ª coluna de dado (posição 2),
+     antes da DATA. Como as larguras são por POSIÇÃO, todas andaram uma casa — foi o
+     vão que apareceu entre PARC, estoque e ITEM. Redistribuição pedida pelo dono:
+     VCTO cede o excedente (11% → 8%, ainda 104px a partir de 1300px de tabela, o
+     que o editor de data precisa) e ITEM, DESCRIÇÃO e FAVORECIDO crescem.
+     Posições: 1 seleção · 2 Filial · 3 Data · 4 Compet · 5 Parc · 6 Estoque ·
+     7 Item · 8 Descrição · 9 Vcto · 10 Favorecido · 11 Conta Pag. · 12 Mov ·
+     13 Valor · 14 Conc · 15 Valid · 16 Pgt · 17 Ações. Soma 100%. */
   .grafite-lanc table > thead > tr > th:nth-child(1) {
     width: 2% !important;
     min-width: 0 !important;
@@ -1020,45 +1028,35 @@
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(4) {
-    width: 3.5% !important;
+    width: 5.5% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(5) {
-    width: 2% !important;
+    width: 3% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(6) {
-    width: 13% !important;
+    width: 2% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(7) {
-    width: 9.5% !important;
+    width: 13.5% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(8) {
-    width: 6% !important;
+    width: 11.5% !important;
     min-width: 0 !important;
   }
-  /* Coluna 9 = VCTO. Era 5% de 1038 = 52px — exatamente a largura medida da
-     celula. O editor de vencimento abre um <input type="date"> e 52px mostrava
-     42px uteis para um texto de 114px: a data aparecia CORTADA e o icone do
-     calendario ficava metade para fora da celula, caindo sob a coluna vizinha
-     (que pinta depois no DOM). Sintoma que o dono viu: "nao abre o calendario,
-     so da para digitar". Foi preciso 10% (104px) para caber dd/mm/aaaa + o
-     indicador nativo.
-     A coluna 11 (CONTA PAG.) tinha 16% e era a unica folgada (medida: 166px
-     reais para um rotulo que trunca em ~120) — cedeu 6 pontos para o VCTO.
-     Soma preservada em 100%. */
   .grafite-lanc table > thead > tr > th:nth-child(9) {
-    width: 11% !important;
+    width: 8% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(10) {
-    width: 9% !important;
+    width: 12% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(11) {
-    width: 10% !important;
+    width: 9% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(12) {
@@ -1066,7 +1064,7 @@
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(13) {
-    width: 8% !important;
+    width: 7.5% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(14) {
@@ -1074,11 +1072,11 @@
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(15) {
-    width: 4% !important;
+    width: 3.5% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(16) {
-    width: 3.5% !important;
+    width: 4% !important;
     min-width: 0 !important;
   }
   .grafite-lanc table > thead > tr > th:nth-child(17) {
@@ -1094,39 +1092,50 @@
      excedente saia inteiro de ACOES, que ficava com 27px e cortava os dois
      botoes. Estas regras usam a posicao REAL do DOM (1..17) e somam 100%.
      Vivem depois para vencer as de cima por ordem, mantendo o mesmo !important. */
+  /* 16/12/2026: posições refeitas para a ordem nova (Filial em 2; Parc, oculta, em 5). */
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(1) {
     width: 2.6% !important;
     min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(2) {
-    width: 7.1% !important;
+    width: 7% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(3) {
     width: 7.1% !important;
+    min-width: 0 !important;
   }
-  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(5) {
-    width: 2.6% !important;
+  .grafite-lanc--rascunhos table > thead > tr > th:nth-child(4) {
+    width: 7.1% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(6) {
-    width: 15% !important;
+    width: 2.6% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(7) {
-    width: 12% !important;
+    width: 15% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(8) {
-    width: 7% !important;
+    width: 12% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(9) {
     width: 8.7% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(10) {
     width: 12.9% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(13) {
     width: 10.3% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(15) {
     width: 5.2% !important;
+    min-width: 0 !important;
   }
   .grafite-lanc--rascunhos table > thead > tr > th:nth-child(17) {
     width: 9.5% !important;
@@ -1154,11 +1163,11 @@
      o rotulo "COMPET" transbordava 12px sobre a coluna vizinha (PARC). */
   .grafite-lanc table > thead > tr > th:nth-child(2),
   .grafite-lanc table > thead > tr > th:nth-child(3),
-  .grafite-lanc table > thead > tr > th:nth-child(8),
+  .grafite-lanc table > thead > tr > th:nth-child(4),
   .grafite-lanc table > thead > tr > th:nth-child(9),
   .grafite-lanc table > tbody > tr > td:nth-child(2),
   .grafite-lanc table > tbody > tr > td:nth-child(3),
-  .grafite-lanc table > tbody > tr > td:nth-child(8),
+  .grafite-lanc table > tbody > tr > td:nth-child(4),
   .grafite-lanc table > tbody > tr > td:nth-child(9) {
     padding-left: 4px !important;
     padding-right: 4px !important;
@@ -1166,13 +1175,13 @@
   }
   /* Colunas de checkbox/acao ficam centradas nas duas camadas. */
   .grafite-lanc table > thead > tr > th:nth-child(1),
-  .grafite-lanc table > thead > tr > th:nth-child(5),
+  .grafite-lanc table > thead > tr > th:nth-child(6),
   .grafite-lanc table > thead > tr > th:nth-child(14),
   .grafite-lanc table > thead > tr > th:nth-child(15),
   .grafite-lanc table > thead > tr > th:nth-child(16),
   .grafite-lanc table > thead > tr > th:nth-child(17),
   .grafite-lanc table > tbody > tr > td:nth-child(1),
-  .grafite-lanc table > tbody > tr > td:nth-child(5),
+  .grafite-lanc table > tbody > tr > td:nth-child(6),
   .grafite-lanc table > tbody > tr > td:nth-child(14),
   .grafite-lanc table > tbody > tr > td:nth-child(15),
   .grafite-lanc table > tbody > tr > td:nth-child(16),
@@ -1182,9 +1191,9 @@
     text-align: center !important;
   }
   /* MOV e PARC: centro tambem, porque o conteudo e um selo, nao texto. */
-  .grafite-lanc table > thead > tr > th:nth-child(4),
+  .grafite-lanc table > thead > tr > th:nth-child(5),
   .grafite-lanc table > thead > tr > th:nth-child(12),
-  .grafite-lanc table > tbody > tr > td:nth-child(4),
+  .grafite-lanc table > tbody > tr > td:nth-child(5),
   .grafite-lanc table > tbody > tr > td:nth-child(12) {
     padding-left: 0 !important;
     padding-right: 0 !important;
@@ -1197,6 +1206,25 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* CABEÇALHO FIXO (16/12/2026): ao rolar, os nomes das colunas grudam logo abaixo
+     da barra de filtros (que já é sticky: top 56px, ou 8px a partir de lg). A altura
+     da barra vem medida em --lanc-filtros-h. O invólucro do <Table> deixa de ser
+     contêiner de rolagem (a grade nunca rola na horizontal: larguras em %). */
+  .grafite-lanc > .overflow-auto {
+    overflow: visible !important;
+  }
+  .grafite-lanc table > thead > tr > th {
+    position: sticky;
+    top: calc(var(--lanc-filtros-h, 0px) + 56px);
+    z-index: 10;
+    background-color: var(--foreground);
+  }
+  @media (min-width: 1024px) {
+    .grafite-lanc table > thead > tr > th {
+      top: calc(var(--lanc-filtros-h, 0px) + 8px);
+    }
   }
 
   /* ============================================================

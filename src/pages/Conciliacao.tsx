@@ -1742,11 +1742,28 @@ export default function Conciliacao() {
   }, [suggestions])
 
   // Resumo de totais do Sistema
+  // VALOR QUE CIRCULA NO BANCO (16/12/2026) — a MESMA regra do servidor
+  // (conciliar_movimento.js) e do total do grupo: valor_liquidacao quando > 0, senão
+  // |valor|; o "Ajuste de liquidação" (tipo_origem = ajuste_liquidacao) fica FORA — ele
+  // só registra o desconto/encargo, o dinheiro já está no valor_liquidacao do título.
+  // Antes o painel somava |valor| de tudo: mostrava "Valores conferem" (R$ 56.333,55)
+  // e o servidor recusava (R$ 56.333,50) — caso Mútuo10112025SD de 22/10/2026.
+  const valorQueCircula = (l: {
+    valor?: number | null
+    valor_liquidacao?: number | null
+    tipo_origem?: string | null
+  }): number => {
+    const origem = typeof l.tipo_origem === 'string' ? l.tipo_origem.trim().toLowerCase() : ''
+    if (origem === 'ajuste_liquidacao') return 0
+    const vl = Number(l.valor_liquidacao || 0)
+    return vl > 0 ? vl : Math.abs(Number(l.valor || 0))
+  }
+
   const resumoSistema = useMemo(() => {
     let entradas = 0
     let saidas = 0
     for (const l of lancamentos) {
-      const v = Math.abs(Number(l.valor || 0))
+      const v = valorQueCircula(l)
       if (l.tipo === 'Credito') entradas += v
       else saidas += v
     }
@@ -1799,12 +1816,12 @@ export default function Conciliacao() {
     let total = 0
     for (const l of lancamentos) {
       if (selectedLancamentoIds.has(l.id)) {
-        const v = Math.abs(Number(l.valor || 0))
+        const v = valorQueCircula(l)
         if (l.tipo === 'Credito') total += v
         else total -= v
       }
     }
-    return total
+    return Math.round(total * 100) / 100
   }, [selectedLancamentoIds, lancamentos])
 
   // Soma dos itens selecionados no Extrato (respeitando o sinal do tipo: Credito + / Debito -)

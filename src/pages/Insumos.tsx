@@ -163,7 +163,7 @@ const BULK_FIELDS = [
   { value: 'grupo', label: 'Grupo' },
   { value: 'marca', label: 'Marca' },
   { value: 'ativo', label: 'Ativo' },
-  { value: 'conta_estoque', label: 'Conta Estoque' },
+  // conta_estoque saiu da edição em massa (16/12/2026): Controla Estoque é definido no Plano de Contas
   { value: 'fornecedor', label: 'Fornecedor' },
 ] as const
 
@@ -2713,7 +2713,8 @@ const InsumoTableRow = React.memo(function InsumoTableRow({
             <div className="flex items-center justify-center">
               <Switch
                 checked={!!sku.conta_estoque}
-                disabled={isSaving}
+                disabled
+                title="Definido no Plano de Contas (conta de mesmo código)"
                 onCheckedChange={(next) => onContaEstoqueToggle(sku, next)}
                 aria-label={`Conta estoque do item ${sku.item}`}
                 className={sku.conta_estoque ? 'data-[state=checked]:bg-primary' : ''}
@@ -3536,7 +3537,8 @@ function MobileCard({
               <span className="text-xs text-muted-foreground">Conta Estoque</span>
               <Switch
                 checked={!!sku.conta_estoque}
-                disabled={saving}
+                disabled
+                title="Definido no Plano de Contas (conta de mesmo código)"
                 onCheckedChange={onContaEstoqueToggle}
                 aria-label={`Conta estoque do item ${sku.item}`}
                 className={sku.conta_estoque ? 'data-[state=checked]:bg-primary' : ''}

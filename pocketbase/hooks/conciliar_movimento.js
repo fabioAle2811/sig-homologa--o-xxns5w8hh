@@ -273,7 +273,14 @@ routerAdd(
 
         // Valor EFETIVO do lançamento para conferência de soma (em centavos):
         // valor_liquidacao quando > 0, senão |valor|.
+        // 16/12/2026: o "Ajuste de liquidação" (tipo_origem = ajuste_liquidacao) fica FORA
+        // da soma — regra do Hades "Grupos por liquidacao_id somam saldo líquido
+        // assinado". Ele só registra o desconto/encargo; o dinheiro já está no
+        // valor_liquidacao do título. Contá-lo (pelo |valor|, já que ele não tem
+        // valor_liquidacao) somava o desconto duas vezes.
         function valorEfetivoCents(recLanc) {
+          if (toStr(recLanc.getString('tipo_origem')).toLowerCase() === 'ajuste_liquidacao')
+            return 0
           var vl = Number(recLanc.get('valor_liquidacao') || 0)
           if (vl > 0) return Math.round(vl * 100)
           return Math.round(Math.abs(Number(recLanc.get('valor') || 0)) * 100)

@@ -1265,13 +1265,17 @@ function InsumoFormContinuous({
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-semibold text-foreground">Estoque e Custos</h3>
 
-              {/* Controla Estoque switch deslocado para o cabeçalho */}
-              <div className="inline-flex items-center gap-2.5 px-1">
+              {/* Controla Estoque: espelho do Plano de Contas (16/12/2026) — só leitura aqui;
+                  quem decide é a conta de mesmo código (hook estoque_controla_espelho_plano). */}
+              <div
+                className="inline-flex items-center gap-2.5 px-1"
+                title="Definido no Plano de Contas: altere o Controla estoque na conta deste item."
+              >
                 <Switch
                   id="ie-conta-estoque"
                   checked={form.conta_estoque}
                   onCheckedChange={(val) => onUpdate('conta_estoque', val)}
-                  disabled={disabled}
+                  disabled
                   className="focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 />
                 <Label
@@ -1279,6 +1283,9 @@ function InsumoFormContinuous({
                   className="text-[13px] font-normal text-muted-foreground cursor-pointer select-none leading-tight"
                 >
                   Controla Estoque
+                  <span className="block text-[11px] text-muted-foreground/80">
+                    definido no Plano de Contas
+                  </span>
                 </Label>
               </div>
             </div>
