@@ -93,7 +93,7 @@ onRecordUpdate((e) => {
     // Todas as linhas ativas da mesma nota.
     var linhasNf = []
     try {
-      linhasNf = $app.findRecordsByFilter(
+      linhasNf = e.app.findRecordsByFilter(
         'lancamentos',
         campoVinculo + ' = {:v} && ativo = true',
         '',
@@ -215,7 +215,9 @@ onRecordUpdate((e) => {
       return e.next()
     }
 
-    // Inativa (nunca deleta). Salva via $app para não disparar gates de request.
+    // Inativa (nunca deleta). Salva via e.app (não $app): dentro de transação — gravação
+    // atômica do lote (batch) — $app esperaria o próprio lock e travaria. e.app também não
+    // dispara gates de request (15/12/2026).
     var idsInativados = []
     for (var k = 0; k < resumos.length; k++) {
       var resumo = resumos[k]
@@ -231,7 +233,7 @@ onRecordUpdate((e) => {
         if (obsAtual.indexOf(marca) === -1) {
           resumo.set('observacao', obsAtual ? obsAtual + ' | ' + marca : marca)
         }
-        $app.save(resumo)
+        e.app.save(resumo)
         idsInativados.push(String(resumo.id || ''))
       } catch (errSave) {
         console.log('[inativa_nfe_resumo] erro_salvar=' + String(resumo.id) + ' ' + String(errSave))

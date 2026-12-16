@@ -63,6 +63,7 @@ import {
 import {
   findPossibleDuplicates,
   invalidateSummaryCache,
+  salvarLoteAtomico,
   type PossibleDuplicateMatch,
   type PossibleDuplicatePayload,
 } from '@/services/lancamentos'
@@ -535,6 +536,9 @@ export interface GridLine {
   numParcelas?: number | null
   /** id do registro de origem na base (null em linha nova). */
   registroId?: string | null
+  /** Mapa parcela → id do registro de origem (parcela 1 quando não parcelado). Liga cada
+   *  par linha × parcela ao registro que ele substitui na gravação atômica (15/12/2026). */
+  registrosPorParcela?: Record<number, string>
   /** true quando a PARCELA (não só a linha) está liquidada — o par trava junto. */
   parcelaLiquidada?: boolean
   ativo?: boolean
@@ -3027,6 +3031,10 @@ export function LancamentoLote({
   >(new Map())
   // Armazena registro mestre de rateio pré-existente (se houver) para preservação de vínculos na edição
   const existingRateioMasterRecordRef = useRef<Record<string, unknown> | null>(null)
+  // GRAVAÇÃO ATÔMICA (15/12/2026): true quando a abertura não consegue ligar cada par
+  // linha × parcela a UM registro (dois registros na mesma posição, ou lote parcelado aberto
+  // registro a registro). Aí o salvamento segue pelo caminho antigo.
+  const mapaRegistrosAmbiguoRef = useRef(false)
   const existingRecorrenciaIdRef = useRef<string | null>(null)
   // Armazena IDs originais de cada linha para o modo de série (update sequencial por id)
   const seriesLineIdsMapRef = useRef<Map<string, string>>(new Map())
@@ -5317,6 +5325,7 @@ export function LancamentoLote({
           }
 
           const reconstructedLines: GridLine[] = []
+          let ambiguoNoAgrupamento = false
           groupMap.forEach((groupRecords, cId) => {
             const baseRec = groupRecords[0]
             const sumValor = groupRecords.reduce((acc, r) => acc + (Number(r.valor) || 0), 0)
@@ -5446,10 +5455,21 @@ export function LancamentoLote({
               parcelaAtual: dataAgrupamento.get(cId)?.parcela ?? null,
               numParcelas: dataAgrupamento.get(cId)?.num ?? null,
               registroId: String(baseRec.id || '') || null,
+              registrosPorParcela: (() => {
+                const mapa: Record<number, string> = {}
+                for (const r of groupRecords) {
+                  const p =
+                    typeof r.parcela_atual === 'number' && r.parcela_atual > 0 ? r.parcela_atual : 1
+                  if (mapa[p]) ambiguoNoAgrupamento = true
+                  else mapa[p] = String(r.id)
+                }
+                return mapa
+              })(),
               parcelaLiquidada: groupRecords.some((r) => Boolean(r.liquidado)),
             })
           })
 
+          mapaRegistrosAmbiguoRef.current = ambiguoNoAgrupamento
           if (!editFetchCancelledRef.current) {
             setLines(reconstructedLines.length > 0 ? reconstructedLines : [createEmptyGridLine()])
           }
@@ -5517,8 +5537,18 @@ export function LancamentoLote({
               ativo: rec.ativo !== false,
               origem_importacao: rec.origem_importacao as string | undefined,
               aguardando_aprovacao: rec.aguardando_aprovacao === true,
+              registrosPorParcela: {
+                [typeof rec.parcela_atual === 'number' && rec.parcela_atual > 0
+                  ? rec.parcela_atual
+                  : 1]: String(rec.id),
+              },
             }
           })
+          // Lote parcelado aberto registro a registro: cada linha é UMA parcela, mas o
+          // salvamento gera todas as parcelas por linha — a ligação não é 1:1. Caminho antigo.
+          mapaRegistrosAmbiguoRef.current = records.some(
+            (r) => typeof r.parcela_atual === 'number' && r.parcela_atual > 0,
+          )
 
           // Preserva todas as linhas reconstruídas em edição de rascunho com múltiplos itens
           // Mostra todos os itens na grade sem colapsar para uma única linha
@@ -10243,6 +10273,9 @@ export function LancamentoLote({
         }
 
         const basePayload = {
+          // Etiqueta da linha de origem (15/12/2026): liga o registro ao seu par linha ×
+          // parcela na gravação atômica. Não vai ao banco — a whitelist do serviço descarta.
+          __linhaId: line.id,
           conta: line.conta,
           // CORREÇÃO 12/11/2026: o vínculo do item ia faltando no payload.
           // A conta sozinha não diz ao motor de estoque QUAL insumo/produto baixar —
@@ -10803,8 +10836,107 @@ export function LancamentoLote({
     // índice 0 do retry apontaria para o mestre e o payload 0 nunca seria criado.
     const offsetDoRef = retryDaMesmaLista && jaCriadosRef.length > payloadsToCreate.length ? 1 : 0
 
+    // GRAVAÇÃO ATÔMICA DO LOTE (decisão do dono 15/12/2026 — v1: lote comum e NF).
+    // Uma única requisição de batch: atualiza NO LUGAR cada registro que a linha × parcela
+    // substitui (o id não muda mais a cada edição), cria o que é novo e exclui o que saiu.
+    // Ou grava tudo, ou nada; e passa pelas mesmas validações da API. Fora do escopo v1
+    // (série "Sempre", rateio, multi-favorecido, duplicação, lote de vendas, ligação
+    // ambígua, repetição de tentativa) segue o caminho antigo, abaixo, sem mudança.
+    const usarGravacaoAtomica =
+      // teto do batch no servidor (settings.batch.maxRequests = 300, com folga)
+      payloadsToCreate.length + existingRecordIdsRef.current.length <= 280 &&
+      !retryDaMesmaLista &&
+      !editSeriesId &&
+      !duplicateLoteId &&
+      header.recorrencia !== 'Sempre' &&
+      !isRateioParcelaEdit &&
+      !existingRateioMasterRecordRef.current?.id &&
+      !isVendasLote &&
+      favorecidoMode !== 'multiplos' &&
+      new Set(lines.map((l) => (l.favorecido || '').trim()).filter(Boolean)).size <= 1 &&
+      (!isEditing ||
+        (!mapaRegistrosAmbiguoRef.current &&
+          lines.every((l) => !l.registroId || Boolean(l.registrosPorParcela))))
+    let gravouAtomico = false
+    let alteradosAtomico = 0
+
     try {
-      if (isSingleRecordEdit) {
+      if (usarGravacaoAtomica) {
+        const originais = existingRecordIdsRef.current.slice()
+        // Estado ATUAL dos originais (não o da abertura): pago ou conciliado fica travado.
+        const travados = new Set<string>()
+        if (originais.length > 0) {
+          const filtro = originais.map((id) => `id = "${id.replace(/"/g, '')}"`).join(' || ')
+          const atuais = await pb.collection('lancamentos').getFullList({
+            filter: filtro,
+            fields: 'id,liquidado,conciliado',
+            requestKey: null,
+          })
+          for (const r of atuais) {
+            if (r.liquidado === true || r.conciliado === true) travados.add(String(r.id))
+          }
+        }
+        const marcas = {
+          ...(isLoteDraftCommit && isEditing ? { conferido: true } : {}),
+          ...(isLoteDraftCommit ? { validado: false } : {}),
+        }
+        const usados = new Set<string>()
+        const atualizar: Array<{ id: string; dados: LancamentoUpdate }> = []
+        const criar: LancamentoCreate[] = []
+        let pagamentoMudou = false
+        for (const payload of payloadsToCreate) {
+          const linhaId = String((payload as unknown as { __linhaId?: string }).__linhaId || '')
+          const linha = lines.find((l) => l.id === linhaId)
+          const chaveParcela =
+            typeof payload.parcela_atual === 'number' && payload.parcela_atual > 0
+              ? payload.parcela_atual
+              : 1
+          const idOrigem = linha?.registrosPorParcela?.[chaveParcela] || ''
+          // Parcela que estava paga na abertura e não está mais (ou mudou de posição):
+          // gravar levaria de volta uma baixa que já não existe. Recusa e pede reabrir.
+          if (
+            (payload as unknown as { liquidado?: boolean }).liquidado === true &&
+            !(idOrigem && travados.has(idOrigem))
+          ) {
+            pagamentoMudou = true
+          }
+          if (idOrigem && originais.includes(idOrigem) && !usados.has(idOrigem)) {
+            usados.add(idOrigem)
+            if (travados.has(idOrigem)) continue // pago/conciliado: não se reenvia
+            atualizar.push({ id: idOrigem, dados: { ...(payload as LancamentoUpdate), ...marcas } })
+          } else {
+            criar.push({ ...payload, ...marcas })
+          }
+        }
+        if (pagamentoMudou) {
+          toast({
+            variant: 'destructive',
+            title: 'O pagamento deste lote mudou',
+            description:
+              'Uma parcela que estava paga quando você abriu o lote não está mais. Feche e abra o lançamento de novo antes de salvar.',
+          })
+          setIsSaving(false)
+          return
+        }
+        const sobras = originais.filter((id) => !usados.has(id))
+        if (sobras.some((id) => travados.has(id))) {
+          toast({
+            variant: 'destructive',
+            title: 'Parcela paga ou conciliada não pode sair do lote',
+            description:
+              'O salvamento tiraria do lote um registro pago ou conciliado. Desconcilie e reabra o pagamento antes.',
+          })
+          setIsSaving(false)
+          return
+        }
+        const resultado = await salvarLoteAtomico({ atualizar, criar, excluir: sobras })
+        createdIds = resultado.criados
+        alteradosAtomico = resultado.atualizados.length
+        gravouAtomico = true
+        console.log(
+          `[LancamentoLote] gravação atômica: ${resultado.atualizados.length} atualizados, ${resultado.criados.length} criados, ${resultado.excluidos.length} excluídos`,
+        )
+      } else if (isSingleRecordEdit) {
         // Atualização in-place com updateLancamentoMutate para edição de registro único
         // Preserva o ID PocketBase original e evita delete+recreate que herda contaminação
         const targetId = existingRecordIdsRef.current[0]
@@ -11323,9 +11455,11 @@ export function LancamentoLote({
       // HONESTIDADE DO SUCESSO (Fábio, 23/11/2026): o toast conta o que foi
       // GRAVADO, nunca o que foi montado. Antes ele usava `payloadsToCreate.length`,
       // então um save que não gravou nada ainda anunciava "lote criado".
-      const registrosGravados = isSingleRecordEdit
-        ? existingRecordIdsRef.current.length
-        : createdIds.length
+      const registrosGravados = gravouAtomico
+        ? createdIds.length + alteradosAtomico
+        : isSingleRecordEdit
+          ? existingRecordIdsRef.current.length
+          : createdIds.length
       // O recorte `!isEditing` é obrigatório: na edição por PARCELA o save faz
       // PATCH in-place e não cria registro nenhum, então `createdIds` fica vazio
       // por desenho. Sem este recorte a guarda acusaria "Nada foi gravado" num

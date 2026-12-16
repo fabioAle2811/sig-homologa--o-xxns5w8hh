@@ -877,110 +877,199 @@ export async function listLancamentosPaginated(
 }
 
 /**
+ * Monta o corpo de CRIAÇÃO de um lançamento a partir do que a tela envia: a lista de
+ * campos aceitos (whitelist), igual para o create unitário e para o lote atômico
+ * (salvarLoteAtomico). Fonte única — campo novo entra AQUI, uma vez.
+ */
+export function montarPayloadCriacao(data: LancamentoCreate): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    data: data.data,
+    conta: data.conta,
+    filial: data.filial,
+    valor: data.valor,
+    tipo: data.tipo,
+    descricao: data.descricao.trim(),
+    conciliado: Boolean(data.conciliado),
+  }
+
+  if (data.natureza !== undefined && data.natureza !== null) {
+    payload.natureza = data.natureza
+  }
+
+  if (data.documento !== undefined && data.documento !== null && data.documento.trim() !== '') {
+    payload.documento = data.documento.trim()
+  }
+
+  if (
+    data.compromisso_id !== undefined &&
+    data.compromisso_id !== null &&
+    data.compromisso_id.trim() !== ''
+  ) {
+    payload.compromisso_id = data.compromisso_id.trim()
+  }
+
+  if (data.vencimento !== undefined) payload.vencimento = data.vencimento
+  if (data.data_competencia !== undefined) payload.data_competencia = data.data_competencia
+  if (data.tipo_mov !== undefined) payload.tipo_mov = data.tipo_mov
+  if (data.favorecido !== undefined) payload.favorecido = data.favorecido
+  if (data.conta_pagamento !== undefined) payload.conta_pagamento = data.conta_pagamento
+  if (data.unidade_medida !== undefined) payload.unidade_medida = data.unidade_medida
+  if (data.qtd !== undefined) payload.qtd = data.qtd
+  if (data.peso_total !== undefined) payload.peso_total = data.peso_total
+  if (data.valor_unit !== undefined) payload.valor_unit = data.valor_unit
+  if (data.valor_peso_kg !== undefined) payload.valor_peso_kg = data.valor_peso_kg
+  if (data.destino !== undefined) payload.destino = data.destino
+  if (data.transf_mogo !== undefined) payload.transf_mogo = data.transf_mogo
+  if (data.nf_assinada !== undefined) payload.nf_assinada = data.nf_assinada
+  if (data.conferente_id !== undefined) payload.conferente_id = data.conferente_id
+  if (data.lote_id !== undefined) payload.lote_id = data.lote_id
+  if (data.modalidade !== undefined) payload.modalidade = data.modalidade
+  if (data.recorrencia !== undefined) payload.recorrencia = data.recorrencia
+  if (data.num_parcelas !== undefined) payload.num_parcelas = data.num_parcelas
+  if (data.parcela_atual !== undefined) payload.parcela_atual = data.parcela_atual
+  if (data.tipo_pgto !== undefined) payload.tipo_pgto = data.tipo_pgto
+  if (data.chave_acesso !== undefined) payload.chave_acesso = data.chave_acesso
+  if (data.recorrencia_id !== undefined) payload.recorrencia_id = data.recorrencia_id
+  if (data.ativo !== undefined) payload.ativo = data.ativo
+  if (data.validado !== undefined) payload.validado = Boolean(data.validado)
+  // `editado` NAO e enviado na CRIACAO (Fábio, 13/12/2026).
+  //
+  // Criação é criação: um registro que nasce não "foi editado". Antes, se o
+  // objeto viesse com `editado: true` (ex.: cópia de um lançamento existente,
+  // ou tela reaproveitando o form de edição), o campo ia junto e o registro
+  // NASCIA marcado — medido em 07/12: 2 lançamentos da assinada com
+  // `created == updated` e `editado = true`, o que travou a re-consolidação
+  // do 03/12 e deixou a dedução fora do DRE.
+  // A marca passa a ser exclusivamente do hook `lancamentos_editado_guard`,
+  // que a aplica em UPDATE de conteúdo feito por humano.
+  // `conferido` (Fábio, 14/12/2026): "rascunho de NF-e que eu abri, conferi e
+  // salvei". Separado de `editado` porque o form de lote APAGA e RECRIA os
+  // registros — marcar `editado` neles seria dizer que alguém alterou um
+  // registro que acabou de nascer.
+  if (data.conferido !== undefined) payload.conferido = Boolean(data.conferido)
+  if (data.aguardando_aprovacao !== undefined)
+    payload.aguardando_aprovacao = Boolean(data.aguardando_aprovacao)
+  if (data.origem_importacao !== undefined) payload.origem_importacao = data.origem_importacao
+  if (data.print !== undefined) payload.print = data.print
+  // PESO POR PARCELA (Fábio, 04/12/2026).
+  // A grade divide a quantidade/peso no save e marca a linha com
+  // `peso_por_parcela = true` para a LEITURA saber que o valor gravado já é a
+  // parte da parcela e não dividir de novo. A flag existia no payload da tela
+  // (`payloadsToCreate`), no tipo `LancamentoCreate` e na coluna do banco, mas
+  // este whitelist a descartava: o registro ficava com o valor dividido e SEM
+  // a marca, então cada reabertura dividia outra vez (1 ÷ 2 = 0,5 → 0,25) e o
+  // `$ Unit` dobrava. Mesmo defeito no update, logo abaixo.
+  if (data.peso_por_parcela !== undefined) payload.peso_por_parcela = Boolean(data.peso_por_parcela)
+
+  // FLAG DE APONTAMENTO (Fábio, 07/12/2026).
+  // Mesmo furo do `peso_por_parcela` acima: sem esta linha a marca é
+  // descartada em silêncio e o lançamento nunca aparece no livro.
+  if (data.aponta_folha !== undefined) payload.aponta_folha = Boolean(data.aponta_folha)
+
+  // VÍNCULO DO ITEM (Fábio, 11/12/2026).
+  // TERCEIRA vez que o mesmo furo aparece neste arquivo (as outras duas:
+  // `peso_por_parcela` e `aponta_folha`). O whitelist é manual, campo a campo,
+  // e `sku`/`produto` simplesmente não estavam na lista: a tela enviava o item
+  // escolhido, o service descartava em silêncio e o lançamento continuava na
+  // Transitória. O backend sempre aceitou o campo — provado com PATCH direto.
+  // `codigo_xml` e `descricao_xml` entram junto: são a chave do de-para e
+  // também estavam fora, pelo mesmo motivo.
+  if (data.sku !== undefined) payload.sku = data.sku ? String(data.sku).trim() : ''
+  if (data.produto !== undefined) payload.produto = data.produto ? String(data.produto).trim() : ''
+  if (data.codigo_xml !== undefined)
+    payload.codigo_xml = data.codigo_xml ? String(data.codigo_xml).trim() : ''
+  if (data.descricao_xml !== undefined)
+    payload.descricao_xml = data.descricao_xml ? String(data.descricao_xml).trim() : ''
+  return payload
+}
+
+/**
+ * Monta o corpo de ATUALIZAÇÃO de um lançamento (whitelist campo a campo), igual para
+ * o update unitário e para o lote atômico. Fonte única — campo novo entra AQUI, uma vez.
+ */
+export function montarPayloadAtualizacao(data: LancamentoUpdate): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+
+  if (data.data !== undefined) payload.data = data.data
+  if (data.conta !== undefined) payload.conta = data.conta
+  if (data.filial !== undefined) payload.filial = data.filial
+  if (data.valor !== undefined) payload.valor = data.valor
+  if (data.tipo !== undefined) payload.tipo = data.tipo
+  if (data.natureza !== undefined) payload.natureza = data.natureza
+  if (data.descricao !== undefined) payload.descricao = data.descricao.trim()
+  if (data.documento !== undefined) {
+    payload.documento = data.documento ? data.documento.trim() : ''
+  }
+  if (data.conciliado !== undefined) payload.conciliado = Boolean(data.conciliado)
+  if (data.conciliado_mov_id !== undefined) {
+    payload.conciliado_mov_id = data.conciliado_mov_id ? String(data.conciliado_mov_id).trim() : ''
+  }
+  if (data.compromisso_id !== undefined) {
+    payload.compromisso_id = data.compromisso_id ? data.compromisso_id.trim() : null
+  }
+  if (data.vencimento !== undefined) payload.vencimento = data.vencimento
+  if (data.data_competencia !== undefined) payload.data_competencia = data.data_competencia
+  if (data.tipo_mov !== undefined) payload.tipo_mov = data.tipo_mov
+  if (data.favorecido !== undefined) payload.favorecido = data.favorecido
+  if (data.conta_pagamento !== undefined) payload.conta_pagamento = data.conta_pagamento
+  if (data.unidade_medida !== undefined) payload.unidade_medida = data.unidade_medida
+  if (data.qtd !== undefined) payload.qtd = data.qtd
+  if (data.peso_total !== undefined) payload.peso_total = data.peso_total
+  if (data.valor_unit !== undefined) payload.valor_unit = data.valor_unit
+  if (data.valor_peso_kg !== undefined) payload.valor_peso_kg = data.valor_peso_kg
+  if (data.destino !== undefined) payload.destino = data.destino
+  if (data.transf_mogo !== undefined) payload.transf_mogo = data.transf_mogo
+  if (data.nf_assinada !== undefined) payload.nf_assinada = data.nf_assinada
+  if (data.conferente_id !== undefined) payload.conferente_id = data.conferente_id
+  if (data.lote_id !== undefined) payload.lote_id = data.lote_id
+  if (data.modalidade !== undefined) payload.modalidade = data.modalidade
+  if (data.recorrencia !== undefined) payload.recorrencia = data.recorrencia
+  if (data.num_parcelas !== undefined) payload.num_parcelas = data.num_parcelas
+  if (data.parcela_atual !== undefined) payload.parcela_atual = data.parcela_atual
+  if (data.tipo_pgto !== undefined) payload.tipo_pgto = data.tipo_pgto
+  if (data.chave_acesso !== undefined) payload.chave_acesso = data.chave_acesso
+  if (data.recorrencia_id !== undefined) payload.recorrencia_id = data.recorrencia_id
+  if (data.ativo !== undefined) payload.ativo = data.ativo
+  if (data.validado !== undefined) payload.validado = Boolean(data.validado)
+  if (data.editado !== undefined) payload.editado = Boolean(data.editado)
+  if (data.conferido !== undefined) payload.conferido = Boolean(data.conferido)
+  if (data.liquidado !== undefined) payload.liquidado = Boolean(data.liquidado)
+  if (data.aguardando_aprovacao !== undefined)
+    payload.aguardando_aprovacao = Boolean(data.aguardando_aprovacao)
+  if (data.origem_importacao !== undefined) payload.origem_importacao = data.origem_importacao
+  if (data.data_liquidacao !== undefined) payload.data_liquidacao = data.data_liquidacao
+  if (data.conta_liquidacao !== undefined) payload.conta_liquidacao = data.conta_liquidacao
+  if (data.valor_liquidacao !== undefined) payload.valor_liquidacao = data.valor_liquidacao
+  if (data.multa !== undefined) payload.multa = data.multa
+  if (data.juros !== undefined) payload.juros = data.juros
+  if (data.outras_taxas !== undefined) payload.outras_taxas = data.outras_taxas
+  if (data.desconto !== undefined) payload.desconto = data.desconto
+  if (data.liquidacao_id !== undefined) payload.liquidacao_id = data.liquidacao_id
+  if (data.tipo_origem !== undefined) payload.tipo_origem = data.tipo_origem
+  if (data.print !== undefined) payload.print = data.print
+  // Ver a nota no create: sem esta linha o update descarta a marca
+  // `peso_por_parcela` e a próxima leitura divide o peso uma vez a mais.
+  if (data.peso_por_parcela !== undefined) payload.peso_por_parcela = Boolean(data.peso_por_parcela)
+
+  // FLAG DE APONTAMENTO — mesma nota do create.
+  if (data.aponta_folha !== undefined) payload.aponta_folha = Boolean(data.aponta_folha)
+
+  // VÍNCULO DO ITEM — mesma nota do create.
+  if (data.sku !== undefined) payload.sku = data.sku ? String(data.sku).trim() : ''
+  if (data.produto !== undefined) payload.produto = data.produto ? String(data.produto).trim() : ''
+  if (data.codigo_xml !== undefined)
+    payload.codigo_xml = data.codigo_xml ? String(data.codigo_xml).trim() : ''
+  if (data.descricao_xml !== undefined)
+    payload.descricao_xml = data.descricao_xml ? String(data.descricao_xml).trim() : ''
+  return payload
+}
+
+/**
  * Cria um novo lançamento financeiro.
  */
 export async function createLancamento(data: LancamentoCreate): Promise<Lancamento> {
   try {
-    const payload: Record<string, unknown> = {
-      data: data.data,
-      conta: data.conta,
-      filial: data.filial,
-      valor: data.valor,
-      tipo: data.tipo,
-      descricao: data.descricao.trim(),
-      conciliado: Boolean(data.conciliado),
-    }
-
-    if (data.natureza !== undefined && data.natureza !== null) {
-      payload.natureza = data.natureza
-    }
-
-    if (data.documento !== undefined && data.documento !== null && data.documento.trim() !== '') {
-      payload.documento = data.documento.trim()
-    }
-
-    if (
-      data.compromisso_id !== undefined &&
-      data.compromisso_id !== null &&
-      data.compromisso_id.trim() !== ''
-    ) {
-      payload.compromisso_id = data.compromisso_id.trim()
-    }
-
-    if (data.vencimento !== undefined) payload.vencimento = data.vencimento
-    if (data.data_competencia !== undefined) payload.data_competencia = data.data_competencia
-    if (data.tipo_mov !== undefined) payload.tipo_mov = data.tipo_mov
-    if (data.favorecido !== undefined) payload.favorecido = data.favorecido
-    if (data.conta_pagamento !== undefined) payload.conta_pagamento = data.conta_pagamento
-    if (data.unidade_medida !== undefined) payload.unidade_medida = data.unidade_medida
-    if (data.qtd !== undefined) payload.qtd = data.qtd
-    if (data.peso_total !== undefined) payload.peso_total = data.peso_total
-    if (data.valor_unit !== undefined) payload.valor_unit = data.valor_unit
-    if (data.valor_peso_kg !== undefined) payload.valor_peso_kg = data.valor_peso_kg
-    if (data.destino !== undefined) payload.destino = data.destino
-    if (data.transf_mogo !== undefined) payload.transf_mogo = data.transf_mogo
-    if (data.nf_assinada !== undefined) payload.nf_assinada = data.nf_assinada
-    if (data.conferente_id !== undefined) payload.conferente_id = data.conferente_id
-    if (data.lote_id !== undefined) payload.lote_id = data.lote_id
-    if (data.modalidade !== undefined) payload.modalidade = data.modalidade
-    if (data.recorrencia !== undefined) payload.recorrencia = data.recorrencia
-    if (data.num_parcelas !== undefined) payload.num_parcelas = data.num_parcelas
-    if (data.parcela_atual !== undefined) payload.parcela_atual = data.parcela_atual
-    if (data.tipo_pgto !== undefined) payload.tipo_pgto = data.tipo_pgto
-    if (data.chave_acesso !== undefined) payload.chave_acesso = data.chave_acesso
-    if (data.recorrencia_id !== undefined) payload.recorrencia_id = data.recorrencia_id
-    if (data.ativo !== undefined) payload.ativo = data.ativo
-    if (data.validado !== undefined) payload.validado = Boolean(data.validado)
-    // `editado` NAO e enviado na CRIACAO (Fábio, 13/12/2026).
-    //
-    // Criação é criação: um registro que nasce não "foi editado". Antes, se o
-    // objeto viesse com `editado: true` (ex.: cópia de um lançamento existente,
-    // ou tela reaproveitando o form de edição), o campo ia junto e o registro
-    // NASCIA marcado — medido em 07/12: 2 lançamentos da assinada com
-    // `created == updated` e `editado = true`, o que travou a re-consolidação
-    // do 03/12 e deixou a dedução fora do DRE.
-    // A marca passa a ser exclusivamente do hook `lancamentos_editado_guard`,
-    // que a aplica em UPDATE de conteúdo feito por humano.
-    // `conferido` (Fábio, 14/12/2026): "rascunho de NF-e que eu abri, conferi e
-    // salvei". Separado de `editado` porque o form de lote APAGA e RECRIA os
-    // registros — marcar `editado` neles seria dizer que alguém alterou um
-    // registro que acabou de nascer.
-    if (data.conferido !== undefined) payload.conferido = Boolean(data.conferido)
-    if (data.aguardando_aprovacao !== undefined)
-      payload.aguardando_aprovacao = Boolean(data.aguardando_aprovacao)
-    if (data.origem_importacao !== undefined) payload.origem_importacao = data.origem_importacao
-    if (data.print !== undefined) payload.print = data.print
-    // PESO POR PARCELA (Fábio, 04/12/2026).
-    // A grade divide a quantidade/peso no save e marca a linha com
-    // `peso_por_parcela = true` para a LEITURA saber que o valor gravado já é a
-    // parte da parcela e não dividir de novo. A flag existia no payload da tela
-    // (`payloadsToCreate`), no tipo `LancamentoCreate` e na coluna do banco, mas
-    // este whitelist a descartava: o registro ficava com o valor dividido e SEM
-    // a marca, então cada reabertura dividia outra vez (1 ÷ 2 = 0,5 → 0,25) e o
-    // `$ Unit` dobrava. Mesmo defeito no update, logo abaixo.
-    if (data.peso_por_parcela !== undefined)
-      payload.peso_por_parcela = Boolean(data.peso_por_parcela)
-
-    // FLAG DE APONTAMENTO (Fábio, 07/12/2026).
-    // Mesmo furo do `peso_por_parcela` acima: sem esta linha a marca é
-    // descartada em silêncio e o lançamento nunca aparece no livro.
-    if (data.aponta_folha !== undefined) payload.aponta_folha = Boolean(data.aponta_folha)
-
-    // VÍNCULO DO ITEM (Fábio, 11/12/2026).
-    // TERCEIRA vez que o mesmo furo aparece neste arquivo (as outras duas:
-    // `peso_por_parcela` e `aponta_folha`). O whitelist é manual, campo a campo,
-    // e `sku`/`produto` simplesmente não estavam na lista: a tela enviava o item
-    // escolhido, o service descartava em silêncio e o lançamento continuava na
-    // Transitória. O backend sempre aceitou o campo — provado com PATCH direto.
-    // `codigo_xml` e `descricao_xml` entram junto: são a chave do de-para e
-    // também estavam fora, pelo mesmo motivo.
-    if (data.sku !== undefined) payload.sku = data.sku ? String(data.sku).trim() : ''
-    if (data.produto !== undefined)
-      payload.produto = data.produto ? String(data.produto).trim() : ''
-    if (data.codigo_xml !== undefined)
-      payload.codigo_xml = data.codigo_xml ? String(data.codigo_xml).trim() : ''
-    if (data.descricao_xml !== undefined)
-      payload.descricao_xml = data.descricao_xml ? String(data.descricao_xml).trim() : ''
+    const payload = montarPayloadCriacao(data)
 
     const created = await pb.collection(COLLECTION).create<RecordModel>(payload, {
       expand: 'conta,favorecido,conta_pagamento',
@@ -1021,83 +1110,7 @@ export async function createLancamento(data: LancamentoCreate): Promise<Lancamen
  */
 export async function updateLancamento(id: string, data: LancamentoUpdate): Promise<Lancamento> {
   try {
-    const payload: Record<string, unknown> = {}
-
-    if (data.data !== undefined) payload.data = data.data
-    if (data.conta !== undefined) payload.conta = data.conta
-    if (data.filial !== undefined) payload.filial = data.filial
-    if (data.valor !== undefined) payload.valor = data.valor
-    if (data.tipo !== undefined) payload.tipo = data.tipo
-    if (data.natureza !== undefined) payload.natureza = data.natureza
-    if (data.descricao !== undefined) payload.descricao = data.descricao.trim()
-    if (data.documento !== undefined) {
-      payload.documento = data.documento ? data.documento.trim() : ''
-    }
-    if (data.conciliado !== undefined) payload.conciliado = Boolean(data.conciliado)
-    if (data.conciliado_mov_id !== undefined) {
-      payload.conciliado_mov_id = data.conciliado_mov_id
-        ? String(data.conciliado_mov_id).trim()
-        : ''
-    }
-    if (data.compromisso_id !== undefined) {
-      payload.compromisso_id = data.compromisso_id ? data.compromisso_id.trim() : null
-    }
-    if (data.vencimento !== undefined) payload.vencimento = data.vencimento
-    if (data.data_competencia !== undefined) payload.data_competencia = data.data_competencia
-    if (data.tipo_mov !== undefined) payload.tipo_mov = data.tipo_mov
-    if (data.favorecido !== undefined) payload.favorecido = data.favorecido
-    if (data.conta_pagamento !== undefined) payload.conta_pagamento = data.conta_pagamento
-    if (data.unidade_medida !== undefined) payload.unidade_medida = data.unidade_medida
-    if (data.qtd !== undefined) payload.qtd = data.qtd
-    if (data.peso_total !== undefined) payload.peso_total = data.peso_total
-    if (data.valor_unit !== undefined) payload.valor_unit = data.valor_unit
-    if (data.valor_peso_kg !== undefined) payload.valor_peso_kg = data.valor_peso_kg
-    if (data.destino !== undefined) payload.destino = data.destino
-    if (data.transf_mogo !== undefined) payload.transf_mogo = data.transf_mogo
-    if (data.nf_assinada !== undefined) payload.nf_assinada = data.nf_assinada
-    if (data.conferente_id !== undefined) payload.conferente_id = data.conferente_id
-    if (data.lote_id !== undefined) payload.lote_id = data.lote_id
-    if (data.modalidade !== undefined) payload.modalidade = data.modalidade
-    if (data.recorrencia !== undefined) payload.recorrencia = data.recorrencia
-    if (data.num_parcelas !== undefined) payload.num_parcelas = data.num_parcelas
-    if (data.parcela_atual !== undefined) payload.parcela_atual = data.parcela_atual
-    if (data.tipo_pgto !== undefined) payload.tipo_pgto = data.tipo_pgto
-    if (data.chave_acesso !== undefined) payload.chave_acesso = data.chave_acesso
-    if (data.recorrencia_id !== undefined) payload.recorrencia_id = data.recorrencia_id
-    if (data.ativo !== undefined) payload.ativo = data.ativo
-    if (data.validado !== undefined) payload.validado = Boolean(data.validado)
-    if (data.editado !== undefined) payload.editado = Boolean(data.editado)
-    if (data.conferido !== undefined) payload.conferido = Boolean(data.conferido)
-    if (data.liquidado !== undefined) payload.liquidado = Boolean(data.liquidado)
-    if (data.aguardando_aprovacao !== undefined)
-      payload.aguardando_aprovacao = Boolean(data.aguardando_aprovacao)
-    if (data.origem_importacao !== undefined) payload.origem_importacao = data.origem_importacao
-    if (data.data_liquidacao !== undefined) payload.data_liquidacao = data.data_liquidacao
-    if (data.conta_liquidacao !== undefined) payload.conta_liquidacao = data.conta_liquidacao
-    if (data.valor_liquidacao !== undefined) payload.valor_liquidacao = data.valor_liquidacao
-    if (data.multa !== undefined) payload.multa = data.multa
-    if (data.juros !== undefined) payload.juros = data.juros
-    if (data.outras_taxas !== undefined) payload.outras_taxas = data.outras_taxas
-    if (data.desconto !== undefined) payload.desconto = data.desconto
-    if (data.liquidacao_id !== undefined) payload.liquidacao_id = data.liquidacao_id
-    if (data.tipo_origem !== undefined) payload.tipo_origem = data.tipo_origem
-    if (data.print !== undefined) payload.print = data.print
-    // Ver a nota no create: sem esta linha o update descarta a marca
-    // `peso_por_parcela` e a próxima leitura divide o peso uma vez a mais.
-    if (data.peso_por_parcela !== undefined)
-      payload.peso_por_parcela = Boolean(data.peso_por_parcela)
-
-    // FLAG DE APONTAMENTO — mesma nota do create.
-    if (data.aponta_folha !== undefined) payload.aponta_folha = Boolean(data.aponta_folha)
-
-    // VÍNCULO DO ITEM — mesma nota do create.
-    if (data.sku !== undefined) payload.sku = data.sku ? String(data.sku).trim() : ''
-    if (data.produto !== undefined)
-      payload.produto = data.produto ? String(data.produto).trim() : ''
-    if (data.codigo_xml !== undefined)
-      payload.codigo_xml = data.codigo_xml ? String(data.codigo_xml).trim() : ''
-    if (data.descricao_xml !== undefined)
-      payload.descricao_xml = data.descricao_xml ? String(data.descricao_xml).trim() : ''
+    const payload = montarPayloadAtualizacao(data)
 
     const updated = await pb.collection(COLLECTION).update<RecordModel>(id, payload, {
       expand: 'conta,favorecido,conta_pagamento',
@@ -1128,6 +1141,62 @@ export async function updateLancamento(id: string, data: LancamentoUpdate): Prom
       'Não foi possível atualizar o lançamento financeiro. Verifique os dados e tente novamente.',
     )
   }
+}
+
+/** Entrada do lote atômico: o que criar, o que atualizar NO LUGAR (pelo id) e o que excluir. */
+export interface LoteAtomicoEntrada {
+  criar: LancamentoCreate[]
+  atualizar: Array<{ id: string; dados: LancamentoUpdate }>
+  excluir: string[]
+}
+
+export interface LoteAtomicoResultado {
+  criados: string[]
+  atualizados: string[]
+  excluidos: string[]
+}
+
+/**
+ * GRAVAÇÃO ATÔMICA DE LOTE (decisão do dono 15/12/2026 — frente Lançamentos).
+ *
+ * Por que existe: o modal gravava registro a registro pelo navegador e, na edição, RECRIAVA
+ * o lote (ids novos a cada edição) e apagava os antigos depois; uma falha no meio deixava a
+ * nota pela metade. Aqui tudo vai numa ÚNICA requisição de batch do PocketBase, que roda numa
+ * transação: ou grava tudo, ou nada. Cada sub-requisição passa pelas MESMAS regras e hooks
+ * da API (filial obrigatória, N1/N2, guarda de receita, vínculo, editado/conferido, trava de
+ * exclusão de pago/conciliado) — nenhuma validação é pulada.
+ *
+ * Ordem: atualizar, criar, excluir. Os corpos saem de montarPayloadCriacao /
+ * montarPayloadAtualizacao (whitelist única).
+ */
+export async function salvarLoteAtomico(
+  entrada: LoteAtomicoEntrada,
+): Promise<LoteAtomicoResultado> {
+  const total = entrada.criar.length + entrada.atualizar.length + entrada.excluir.length
+  if (total === 0) return { criados: [], atualizados: [], excluidos: [] }
+  const batch = pb.createBatch()
+  for (const u of entrada.atualizar) {
+    batch.collection(COLLECTION).update(u.id, montarPayloadAtualizacao(u.dados))
+  }
+  for (const c of entrada.criar) {
+    batch.collection(COLLECTION).create(montarPayloadCriacao(c))
+  }
+  for (const id of entrada.excluir) {
+    batch.collection(COLLECTION).delete(id)
+  }
+  const respostas = (await batch.send({ requestKey: null })) as Array<{
+    status: number
+    body?: { id?: string } | null
+  }>
+  invalidateSummaryCache()
+  const atualizados = entrada.atualizar.map((u) => u.id)
+  const criados = respostas
+    .slice(entrada.atualizar.length, entrada.atualizar.length + entrada.criar.length)
+    .map((r) => String(r?.body?.id || ''))
+  for (const id of [...atualizados, ...criados, ...entrada.excluir]) {
+    if (id) invalidateLancamentoCacheById(id)
+  }
+  return { criados, atualizados, excluidos: entrada.excluir.slice() }
 }
 
 /**
