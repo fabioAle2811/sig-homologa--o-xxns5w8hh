@@ -193,7 +193,7 @@ export function LancamentosLinha({
         ? rawNatureza
             .toLowerCase()
             .normalize('NFD')
-            .replace(/[̀-ͯ]/g, '')
+            .replace(/[\u0300-\u036f]/g, '')
         : ''
     const rawTipo = typeof item?.tipo === 'string' ? item.tipo : ''
     const rawTipoLower = typeof rawTipo.toLowerCase === 'function' ? rawTipo.toLowerCase() : ''
