@@ -4487,6 +4487,22 @@ function LancamentosContent() {
                   </TableHead>
                   <TableHead
                     scope="col"
+                    onClick={() => handleSort('filial')}
+                    className="w-[80px] min-w-[80px] py-1.5 px-1 text-[10.5px] font-medium uppercase tracking-wide text-background cursor-pointer select-none"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span>Filial</span>
+                      {sortField === 'filial' ? (
+                        sortDir === 'asc' ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-[#C2410C]" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-[#C2410C]" />
+                        )
+                      ) : null}
+                    </div>
+                  </TableHead>
+                  <TableHead
+                    scope="col"
                     onClick={() => handleSort('data')}
                     className="w-[70px] py-1.5 px-1 text-[10.5px] font-medium uppercase tracking-wide text-background cursor-pointer select-none"
                   >
@@ -4573,22 +4589,6 @@ function LancamentosContent() {
                     <div className="flex items-center gap-1">
                       <span>Descrição</span>
                       {sortField === 'descricao' ? (
-                        sortDir === 'asc' ? (
-                          <ChevronUp className="w-3.5 h-3.5 text-[#C2410C]" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-[#C2410C]" />
-                        )
-                      ) : null}
-                    </div>
-                  </TableHead>
-                  <TableHead
-                    scope="col"
-                    onClick={() => handleSort('filial')}
-                    className="w-[80px] py-1.5 px-1 text-[10.5px] font-medium uppercase tracking-wide text-background cursor-pointer select-none"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Filial</span>
-                      {sortField === 'filial' ? (
                         sortDir === 'asc' ? (
                           <ChevronUp className="w-3.5 h-3.5 text-[#C2410C]" />
                         ) : (
@@ -5063,6 +5063,14 @@ function LancamentosContent() {
                             />
                           </div>
                         </TableCell>
+                        <TableCell className="py-1.5 px-3 whitespace-nowrap">
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] font-normal py-0 px-1.5 bg-stone-100 text-stone-700 hover:bg-stone-100"
+                          >
+                            {safeFilial}
+                          </Badge>
+                        </TableCell>
                         <TableCell className="font-medium text-stone-700 text-xs whitespace-nowrap py-1.5 px-3">
                           {safeItemData ? formatDateShortYear(safeItemData) : '—'}
                         </TableCell>
@@ -5310,14 +5318,6 @@ function LancamentosContent() {
                               NF: {safeDocumento}
                             </span>
                           )}
-                        </TableCell>
-                        <TableCell className="py-1.5 px-3 whitespace-nowrap">
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] font-normal py-0 px-1.5 bg-stone-100 text-stone-700 hover:bg-stone-100"
-                          >
-                            {safeFilial}
-                          </Badge>
                         </TableCell>
                         <TableCell
                           className={cn(
