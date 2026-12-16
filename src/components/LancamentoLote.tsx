@@ -58,11 +58,10 @@ import {
   type PossibleDuplicateMatch,
   type PossibleDuplicatePayload,
 } from '@/services/lancamentos'
-import { fetchPlanoContasForCompromissos, buildPlanoContaCaminho } from '@/services/compromissos'
+import { fetchPlanoContasForCompromissos } from '@/services/compromissos'
 import useRealtime from '@/hooks/use-realtime'
 import { fetchFormasPgto } from '@/services/formas-pgto'
 import type { FormaPgto } from '@/types/cadastros'
-import type { PlanoContaItem } from '@/types/compromissos'
 import type { RecordModel } from 'pocketbase'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 
@@ -337,6 +336,8 @@ import {
   extractBarcodeFromDescricao,
   extractRelationId,
   filterContasPagamento,
+  opcoesContasLancaveis,
+  vencimentosDaGradePeloVcto,
   formatBRDateMask,
   formatCurrency,
   formatCurrencyBR,
@@ -1632,27 +1633,6 @@ export function LancamentoLote({
           optionsConfig?.forcePlanoContasRefresh ?? false,
         )
 
-        const itens: PlanoContaItem[] = records.map((r) => ({
-          id: r.id,
-          codigo: typeof r.codigo === 'number' ? r.codigo : Number(r.codigo || 0),
-          nome: typeof r.nome === 'string' ? r.nome : '',
-          nivel: typeof r.nivel === 'number' ? r.nivel : Number(r.nivel || 1),
-          tipo: typeof r.tipo === 'string' ? r.tipo : '',
-          natureza: typeof r.natureza === 'string' ? r.natureza : '',
-          grupo: typeof r.grupo === 'string' ? r.grupo : '',
-          conta_pai: typeof r.conta_pai === 'string' && r.conta_pai ? r.conta_pai : null,
-          conta_pai_codigo:
-            typeof r.conta_pai_codigo === 'number'
-              ? r.conta_pai_codigo
-              : r.conta_pai_codigo
-                ? Number(r.conta_pai_codigo)
-                : null,
-          conta_pai_nome:
-            typeof r.conta_pai_nome === 'string' && r.conta_pai_nome ? r.conta_pai_nome : null,
-          ativo: Boolean(r.ativo),
-          habilita_compromissos: Boolean(r.habilita_compromissos),
-        }))
-
         // Index records by ID for fast parent lookup
         const recordsById = new Map<string, RecordModel>()
         for (const rec of records) {
@@ -1777,43 +1757,10 @@ export function LancamentoLote({
           })
         })
 
-        // REGRA: Uma conta é "totalizadora" quando possui FILHOS ATIVOS, independentemente do nível.
-        // Conta totalizadora NÃO pode receber valores.
-        // Conta sem filhos ativos (folha) PODE receber valores.
-        // Set com os valores de conta_pai de TODOS os itens ATIVOS:
-        const parentIdsComFilhosAtivos = new Set<string>()
-        for (const item of records) {
-          if (item.ativo) {
-            const pId = extractRelationId(item.conta_pai)
-            if (pId) {
-              parentIdsComFilhosAtivos.add(pId)
-            }
-          }
-        }
-
-        const opts: ComboboxOption[] = records
-          .filter((record) => {
-            // Apenas contas ativas e cujo ID NÃO seja pai de nenhuma conta ativa
-            const isAtivo = Boolean(record.ativo)
-            const isTotalizadora = parentIdsComFilhosAtivos.has(record.id)
-            return isAtivo && !isTotalizadora && record.habilita_lancamentos !== false
-          })
-          .map((record) => {
-            const itemNome = String(record.nome || '').trim()
-            const itemCodigo =
-              typeof record.codigo === 'number' ? record.codigo : Number(record.codigo || 0)
-            const caminho = buildPlanoContaCaminho(itens, record.id)
-            return {
-              value: record.id,
-              label: itemNome,
-              sublabel: caminho || itemNome,
-              searchText: `${itemCodigo} ${itemNome}`.trim(),
-              badge: itemCodigo > 0 ? String(itemCodigo) : undefined,
-            }
-          })
-          .filter((o) => Boolean(o.value && o.label))
-
-        opts.sort((a, b) => (a.sublabel || a.label).localeCompare(b.sublabel || b.label, 'pt-BR'))
+        // REGRA (critério único, 16/12/2026 — ver contaAceitaLancamento em
+        // lancamento-lote/utilitarios.ts): ativa, sem filhos ativos (não totalizadora)
+        // e habilita_lancamentos !== false. O filtro de Item da tela de Lançamentos usa a mesma.
+        const opts: ComboboxOption[] = opcoesContasLancaveis(records)
         setPlanoContasOptions(opts)
         setPlanoContasMap(map)
       } catch (err) {
@@ -1968,6 +1915,7 @@ export function LancamentoLote({
       userInteractedFilialRef.current = false
       contaHerdadaRef.current = false
       userEditedVctoLoteRef.current = false
+      vctoGravadoRef.current = null
       setIsVctoLoteAuto(false)
       setIsSeriesEmpty(false)
       setIsLiquidado(false)
@@ -3022,6 +2970,16 @@ export function LancamentoLote({
           ? String(masterRecord.vencimento).slice(0, 10)
           : earliestVenc
 
+        // Retrato do que veio do banco: o cálculo automático do cartão não roda
+        // enquanto forma, conta e data continuarem iguais (ver vctoGravadoRef).
+        vctoGravadoRef.current = isDuplicating
+          ? null
+          : { tipo: String(resolvedTipo || ''), conta: String(cpId || ''), data: headerDataIso }
+        // FORMA GRAVADA VALE AO REABRIR (Fábio, 16/12/2026). A forma padrão do cadastro
+        // do favorecido chegava depois da carga e trocava a forma gravada (lote de
+        // cartão do Sr Caixa reabria como Boleto). Forma que veio do registro conta
+        // como escolhida: a padrão do favorecido só vale para lançamento novo.
+        if (resolvedTipo) userInteractedTipoRef.current = true
         setHeader((prev) => ({
           ...prev,
           favorecido: headerFavId,
@@ -5820,10 +5778,29 @@ export function LancamentoLote({
 
   // Ref tracking if the user has manually edited the header Data Vcto (lote) field
   const userEditedVctoLoteRef = useRef<boolean>(false)
+  // VENCIMENTO GRAVADO VALE AO REABRIR (Fábio, 16/12/2026).
+  // DEFEITO: em edição de lote de cartão, o cálculo automático da fatura rodava na
+  // abertura e trocava o vencimento gravado (15/02 virava 15/01 + cascata), e salvar
+  // sem mexer em nada gravava as datas recalculadas. Agora a abertura guarda forma,
+  // conta e data do registro; enquanto o operador não mudar nenhuma das três (nem o
+  // Vcto), nada é recalculado — nem o Vcto, nem a grade pela regra do cartão.
+  const vctoGravadoRef = useRef<{ tipo: string; conta: string; data: string } | null>(null)
 
   // EDIT C & D: Auto-calculate header Data Vcto (lote) for credit card purchases
   useEffect(() => {
     // Triggers: Forma change to "Credito", Conta change to Cartao Credito, header "Quando" (or data) change
+    const retrato = vctoGravadoRef.current
+    if (retrato) {
+      const mesmaBase =
+        retrato.tipo === String(header.tipo || '') &&
+        retrato.conta === String(header.conta_pagamento || '') &&
+        retrato.data === String(header.data || '').slice(0, 10)
+      if (mesmaBase) {
+        setIsVctoLoteAuto(false)
+        return
+      }
+      vctoGravadoRef.current = null
+    }
     const tipoNome = String(header.tipo || '').trim()
     const tipoNomeNorm = String(header.tipo || '')
       .toLowerCase()
@@ -6966,6 +6943,7 @@ export function LancamentoLote({
 
         // Se for cartão de crédito e tiver vencimento de lote no header, aplicar regra de vencimento às parcelas (competência permanece inalterada)
         if (
+          (isCreationFlow || !vctoGravadoRef.current) &&
           isCredito &&
           isCartaoCredito &&
           header.vencimento_lote &&
@@ -7109,6 +7087,53 @@ export function LancamentoLote({
       setIsRateioParcelaEdit(false)
     }
   }, [open, editLoteId, duplicateLoteId, editSeriesId])
+
+  // VCTO DO CABEÇALHO REFAZ A GRADE (Fábio, 16/12/2026).
+  //
+  // DEFEITO: com o Vcto do cabeçalho editado à mão, o save copiava esse Vcto para
+  // TODAS as parcelas de todos os itens (lote de cartão gravado 3x em 15/02/27).
+  // REGRA: mudar o Vcto (ou o 1º vencimento) refaz a grade NA HORA — parcela 1 = Vcto,
+  // as seguintes pela fatura do cartão (mesmo dia nos meses seguintes) ou pelo
+  // intervalo do lote — e o save grava o que a grade mostra. Datas digitadas antes nas
+  // parcelas são descartadas: o operador trocou a base. Em edição, a grade tem uma
+  // entrada por registro (item x parcela); a data vai para todas as do mesmo número.
+  const reancorarGradePeloVcto = useCallback(
+    (iso: string) => {
+      if (!iso) return
+      vctoGravadoRef.current = null
+      const tipoNorm = String(header.tipo || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+      const conta = rawContasPagamento.find((c) => c.id === header.conta_pagamento)
+      const diaVencCartao =
+        tipoNorm.includes('credito') &&
+        conta?.tipo === 'Cartao Credito' &&
+        typeof conta.dia_vencimento === 'number' &&
+        conta.dia_vencimento > 0
+          ? conta.dia_vencimento
+          : null
+      setEditableParcelas((prev) => {
+        if (prev.length === 0) return prev
+        const vencimentos = vencimentosDaGradePeloVcto(
+          prev.map((p, i) => Number(p.numero) || i + 1),
+          iso,
+          header.intervalo_dias,
+          diaVencCartao,
+        )
+        return prev.map((p, i) => ({ ...p, vencimento: vencimentos[i] || p.vencimento }))
+      })
+      setManuallyVctoParcelas(new Set())
+      setParcelaDateDrafts((prev) => {
+        const next: Record<string, string> = {}
+        for (const [k, v] of Object.entries(prev)) {
+          if (!k.endsWith('-vencimento')) next[k] = v
+        }
+        return next
+      })
+    },
+    [header.tipo, header.conta_pagamento, header.intervalo_dias, rawContasPagamento],
+  )
 
   // Multi-line and installment recurrence detection:
   // When batch has 2+ lines and installment recurrence is active, shared grid edits and recalculation are blocked.
@@ -8385,10 +8410,11 @@ export function LancamentoLote({
                 // era lido aqui. `gridVenc` sai de `editableParcelas`, alimentado
                 // com o vencimento do BANCO — editar o Vcto do lote não descia para
                 // nenhuma parcela. Agora o valor digitado à mão no cabeçalho manda.
-                vencimento:
-                  userEditedVctoLoteRef.current && resolvedVencimento
-                    ? resolvedVencimento
-                    : (gridVenc ?? parcela.vencimento),
+                // (Fábio, 16/12/2026) A GRADE MANDA. A regra de 15/12 copiava o Vcto
+                // do cabeçalho para TODAS as parcelas de todos os itens (lote de cartão
+                // gravado 3x em 15/02/27). Agora mudar o Vcto refaz a grade na hora
+                // (reancorarGradePeloVcto) e aqui se grava o que a grade mostra.
+                vencimento: gridVenc ?? parcela.vencimento,
                 data_competencia: compValue,
                 validado: isImportacaoNfeDraft ? false : basePayload.validado,
                 recorrencia: 'Mais de uma vez',
@@ -10481,6 +10507,7 @@ export function LancamentoLote({
                             vencimento_lote: iso || '',
                             ...(iso ? { primeiro_vencimento: iso } : {}),
                           }))
+                          if (iso) reancorarGradePeloVcto(iso)
                           setHeaderErrors((prev) => {
                             const copy = { ...prev }
                             delete copy.vencimento_lote
@@ -10647,6 +10674,7 @@ export function LancamentoLote({
                                 if (iso) {
                                   userEditedVctoLoteRef.current = true
                                   setIsVctoLoteAuto(false)
+                                  reancorarGradePeloVcto(iso)
                                 }
                                 setHeader((prev) => ({
                                   ...prev,
