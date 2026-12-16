@@ -2,6 +2,8 @@
 // (Onda 3a, 16/12/2026). Extraído de src/components/LancamentoLote.tsx SEM mudança de
 // comportamento; o LancamentoLote reexporta tudo, então quem importa de lá não muda.
 import type { RawContaPagamentoItem } from '@/lib/cartao-vencimento'
+import { calculateCreditCardParcelaVencimento } from '@/lib/cartao-vencimento'
+import { aplicarAncorasDeVencimento } from '@/lib/parcelas-vencimento'
 import type { ComboboxOption, GridLine, HeaderState } from './tipos'
 
 /**
@@ -1373,4 +1375,36 @@ export function opcoesContasLancaveis(
     .filter((o) => Boolean(o.value && o.label))
   opcoes.sort((a, b) => (a.sublabel || a.label).localeCompare(b.sublabel || b.label, 'pt-BR'))
   return opcoes
+}
+
+// ---------------------------------------------------------------------------
+// Vencimentos da grade a partir do Vcto do cabeçalho (16/12/2026).
+// Parcela 1 = Vcto; as seguintes pela fatura do cartão (mesmo dia nos meses
+// seguintes) quando há dia de vencimento de cartão, senão pelo intervalo do lote
+// (30 = passo mensal com fim de mês ajustado). Recebe o NÚMERO de cada entrada da
+// grade — em edição há uma entrada por registro (item x parcela), repetindo números.
+// ---------------------------------------------------------------------------
+export function vencimentosDaGradePeloVcto(
+  numeros: ReadonlyArray<number>,
+  vctoIso: string,
+  intervaloDias: number | string,
+  diaVencimentoCartao: number | null,
+): string[] {
+  const base = String(vctoIso || '').slice(0, 10)
+  if (!base) return numeros.map(() => '')
+  const maior = numeros.reduce((m, n) => Math.max(m, Number(n) || 1), 1)
+  const cascata = aplicarAncorasDeVencimento({
+    total: maior,
+    vencimentoCabecalho: base,
+    intervaloDias,
+    ancoras: [],
+  })
+  return numeros.map((n) => {
+    const numero = Number(n) || 1
+    if (numero <= 1) return base
+    if (diaVencimentoCartao && diaVencimentoCartao > 0) {
+      return calculateCreditCardParcelaVencimento(base, diaVencimentoCartao, numero)
+    }
+    return cascata[numero - 1] || base
+  })
 }
