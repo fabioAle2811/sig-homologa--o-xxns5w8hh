@@ -6,6 +6,11 @@ import { Table, TableBody } from '@/components/ui/table'
 import pb from '@/lib/pocketbase/client'
 import { LancamentoLote } from '@/components/LancamentoLote'
 import type { ComboboxOption } from '@/components/LancamentoLote'
+import {
+  opcaoContaPlano,
+  opcoesContasLancaveis,
+  type ContaPlanoRegistro,
+} from '@/components/lancamento-lote/utilitarios'
 import { LancamentosFiltros } from '@/components/lancamentos/LancamentosFiltros'
 import { LancamentosBarraSelecao } from '@/components/lancamentos/LancamentosBarraSelecao'
 import { LancamentosModalLiquidacao } from '@/components/lancamentos/LancamentosModalLiquidacao'
@@ -378,6 +383,9 @@ function LancamentosContent() {
   // marcado = SOMENTE inativos (ativo=false), nunca a lista completa.
   const [mostrarInativos, setMostrarInativos] = useState<boolean>(false)
   const [itemPlanoContasOptions, setItemPlanoContasOptions] = useState<ComboboxOption[]>([])
+  const [itemPlanoContasForaDaLista, setItemPlanoContasForaDaLista] = useState<
+    Map<string, ComboboxOption>
+  >(() => new Map())
   const [loadingItensPlanoContas, setLoadingItensPlanoContas] = useState<boolean>(false)
 
   const [rawContasPagamento, setRawContasPagamento] = useState<ComboboxOption[]>([])
@@ -400,6 +408,14 @@ function LancamentosContent() {
   const debouncedTipoMovFilter = useDebounce(tipoMovFilter, 400)
   const debouncedTransfMogoFilter = useDebounce(transfMogoFilter, 400)
   const debouncedItemFilter = useDebounce(itemFilter, 400)
+  // Item já selecionado que não aceita mais lançamento continua visível no filtro.
+  const itemPlanoContasOptionsVisiveis = useMemo(() => {
+    if (!itemFilter || itemPlanoContasOptions.some((o) => o.value === itemFilter)) {
+      return itemPlanoContasOptions
+    }
+    const extra = itemPlanoContasForaDaLista.get(itemFilter)
+    return extra ? [extra, ...itemPlanoContasOptions] : itemPlanoContasOptions
+  }, [itemFilter, itemPlanoContasOptions, itemPlanoContasForaDaLista])
   const debouncedRecorrenteFilter = useDebounce(recorrenteFilter, 400)
   const debouncedParceladoFilter = useDebounce(parceladoFilter, 400)
   const debouncedRateioFilter = useDebounce(rateioFilter, 400)
@@ -752,15 +768,14 @@ function LancamentosContent() {
               console.warn('Não foi possível carregar contas_pagamento para filtros:', err)
               return []
             }),
-          // 2A (12/11/2026): projeção enxuta. A tela monta o caminho subindo por
-          // conta_pai e usa nome/codigo/nivel no dropdown. `tipo` e `conta_pai_nome`
-          // não são lidos em nenhum ponto desta tela — ficaram de fora.
+          // 2A (12/11/2026): projeção enxuta. 16/12/2026: + ativo e habilita_lancamentos,
+          // exigidos pelo critério único de conta lançável (o mesmo do modal de lote).
           pb
             .collection('plano_contas_itens')
             .getFullList({
               filter: 'ativo = true',
               sort: 'codigo',
-              fields: 'id,nome,codigo,nivel,conta_pai',
+              fields: 'id,nome,codigo,nivel,conta_pai,ativo,habilita_lancamentos',
               requestKey: null,
             })
             .catch((err) => {
@@ -806,35 +821,21 @@ function LancamentosContent() {
           : []
         setRawContasPagamento(cpOpts)
 
-        // Filtra idealmente contas analíticas (nível 4 ou tipo === 'Analitica')
-        // Se houver contas analíticas, usa elas; caso contrário usa todas as ativas
-        const allPlano = Array.isArray(planoRecords) ? planoRecords : []
-        const parentIdSet = new Set(
-          allPlano.map((p) => String(p?.conta_pai || '').trim()).filter(Boolean),
-        )
-        const analiticas = allPlano.filter((r) => {
-          const isAnaliticaType = r?.tipo === 'Analitica' || (!r?.tipo && r?.nivel === 4)
-          const isLeaf = !parentIdSet.has(String(r?.id || '').trim())
-          return isAnaliticaType || isLeaf
-        })
-        const targetPlano = analiticas.length > 0 ? analiticas : allPlano
-
-        const itemOpts: ComboboxOption[] = targetPlano
-          .map((r) => {
-            const id = String(r?.id || '').trim()
-            const nome = String(r?.nome || '').trim()
-            const codigo = r?.codigo != null ? String(r.codigo) : ''
-            const paiNome = String(r?.conta_pai_nome || '').trim()
-            return {
-              value: id,
-              label: nome || id,
-              sublabel: codigo
-                ? `${codigo}${paiNome ? ` • ${paiNome}` : ''}`
-                : paiNome || undefined,
-              searchText: `${nome} ${codigo} ${paiNome}`.trim(),
-            }
-          })
-          .filter((o) => Boolean(o.value && o.label))
+        // 16/12/2026: o filtro de Item oferece exatamente as contas que o modal de lote
+        // oferece (opcoesContasLancaveis: ativa, sem filhos ativos, habilita_lancamentos
+        // diferente de false). As demais ficam guardadas só para continuar exibindo um
+        // item que já esteja selecionado.
+        const allPlano: ContaPlanoRegistro[] = Array.isArray(planoRecords) ? planoRecords : []
+        const itemOpts = opcoesContasLancaveis(allPlano)
+        const idsLancaveis = new Set(itemOpts.map((o) => o.value))
+        const planoPorId = new Map(allPlano.map((r) => [r.id, r]))
+        const foraDaLista = new Map<string, ComboboxOption>()
+        for (const r of allPlano) {
+          if (idsLancaveis.has(r.id)) continue
+          const opcao = opcaoContaPlano(planoPorId, r)
+          if (opcao.value && opcao.label) foraDaLista.set(r.id, opcao)
+        }
+        setItemPlanoContasForaDaLista(foraDaLista)
         setItemPlanoContasOptions(itemOpts)
       } catch (err) {
         console.error('Erro ao carregar filtros:', err)
@@ -3505,7 +3506,7 @@ function LancamentosContent() {
         handleFavorecidoSearch={handleFavorecidoSearch}
         hasActiveFilters={hasActiveFilters}
         itemFilter={itemFilter}
-        itemPlanoContasOptions={itemPlanoContasOptions}
+        itemPlanoContasOptions={itemPlanoContasOptionsVisiveis}
         liquidadoFilter={liquidadoFilter}
         loadingFavorecidos={loadingFavorecidos}
         loadingFiliais={loadingFiliais}

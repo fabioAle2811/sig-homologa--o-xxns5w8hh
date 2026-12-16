@@ -1278,3 +1278,99 @@ export function resolveContaPadraoParaForma(
 
   return contaPadraoId
 }
+
+// ---------------------------------------------------------------------------
+// Contas que aceitam lançamento — critério ÚNICO (16/12/2026).
+// Usado pelo modal de lote e pelo filtro "Item (Plano de Contas)" da tela de
+// Lançamentos, para que os dois nunca divirjam. Uma conta aceita lançamento quando:
+//   1. está ativa;
+//   2. não é totalizadora (não é conta_pai de nenhuma conta ATIVA), em qualquer nível;
+//   3. não está com habilita_lancamentos === false (o gate do backend recusa essas).
+// ---------------------------------------------------------------------------
+export interface ContaPlanoRegistro {
+  id: string
+  nome?: unknown
+  codigo?: unknown
+  conta_pai?: unknown
+  ativo?: unknown
+  habilita_lancamentos?: unknown
+}
+
+export function idsContasComFilhosAtivos(
+  registros: ReadonlyArray<ContaPlanoRegistro>,
+): Set<string> {
+  const ids = new Set<string>()
+  for (const r of registros) {
+    if (r.ativo) {
+      const pai = extractRelationId(r.conta_pai)
+      if (pai) ids.add(pai)
+    }
+  }
+  return ids
+}
+
+export function contaAceitaLancamento(
+  registro: ContaPlanoRegistro,
+  idsComFilhosAtivos: Set<string>,
+): boolean {
+  return (
+    Boolean(registro.ativo) &&
+    !idsComFilhosAtivos.has(registro.id) &&
+    registro.habilita_lancamentos !== false
+  )
+}
+
+/** Caminho "Avô > Pai > Conta" subindo por conta_pai (mesma regra de buildPlanoContaCaminho). */
+export function caminhoContaPlano(
+  porId: ReadonlyMap<string, ContaPlanoRegistro>,
+  id: string,
+): string {
+  const alvo = porId.get(id)
+  if (!alvo) return ''
+  const partes: string[] = [String(alvo.nome || '').trim()]
+  const visitados = new Set<string>([id])
+  let paiId = extractRelationId(alvo.conta_pai)
+  let passos = 0
+  while (paiId && porId.has(paiId) && passos < 20) {
+    if (visitados.has(paiId)) break
+    passos++
+    visitados.add(paiId)
+    const pai = porId.get(paiId)!
+    partes.unshift(String(pai.nome || '').trim())
+    paiId = extractRelationId(pai.conta_pai)
+  }
+  return partes.join(' > ')
+}
+
+/** Opção de combobox de uma conta: nome, caminho completo, código como selo. */
+export function opcaoContaPlano(
+  porId: ReadonlyMap<string, ContaPlanoRegistro>,
+  registro: ContaPlanoRegistro,
+): ComboboxOption {
+  const nome = String(registro.nome || '').trim()
+  const codigo =
+    typeof registro.codigo === 'number' ? registro.codigo : Number(registro.codigo || 0)
+  const caminho = caminhoContaPlano(porId, registro.id)
+  return {
+    value: registro.id,
+    label: nome,
+    sublabel: caminho || nome,
+    searchText: `${codigo} ${nome}`.trim(),
+    badge: codigo > 0 ? String(codigo) : undefined,
+  }
+}
+
+/** Todas as contas que aceitam lançamento, já ordenadas pelo caminho (pt-BR). */
+export function opcoesContasLancaveis(
+  registros: ReadonlyArray<ContaPlanoRegistro>,
+): ComboboxOption[] {
+  const porId = new Map<string, ContaPlanoRegistro>()
+  for (const r of registros) porId.set(r.id, r)
+  const comFilhos = idsContasComFilhosAtivos(registros)
+  const opcoes = registros
+    .filter((r) => contaAceitaLancamento(r, comFilhos))
+    .map((r) => opcaoContaPlano(porId, r))
+    .filter((o) => Boolean(o.value && o.label))
+  opcoes.sort((a, b) => (a.sublabel || a.label).localeCompare(b.sublabel || b.label, 'pt-BR'))
+  return opcoes
+}
