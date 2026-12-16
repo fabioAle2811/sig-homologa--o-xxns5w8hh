@@ -1,12 +1,4 @@
-import React, {
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-  Suspense,
-  lazy,
-} from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ReactDOM from 'react-dom'
 import { ParcelasEditor } from '@/components/lote/ParcelasEditor'
