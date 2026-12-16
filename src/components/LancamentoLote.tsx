@@ -10883,7 +10883,6 @@ export function LancamentoLote({
         const usados = new Set<string>()
         const atualizar: Array<{ id: string; dados: LancamentoUpdate }> = []
         const criar: LancamentoCreate[] = []
-        let pagamentoMudou = false
         for (const payload of payloadsToCreate) {
           const linhaId = String((payload as unknown as { __linhaId?: string }).__linhaId || '')
           const linha = lines.find((l) => l.id === linhaId)
@@ -10892,31 +10891,28 @@ export function LancamentoLote({
               ? payload.parcela_atual
               : 1
           const idOrigem = linha?.registrosPorParcela?.[chaveParcela] || ''
-          // Parcela que estava paga na abertura e não está mais (ou mudou de posição):
-          // gravar levaria de volta uma baixa que já não existe. Recusa e pede reabrir.
-          if (
-            (payload as unknown as { liquidado?: boolean }).liquidado === true &&
-            !(idOrigem && travados.has(idOrigem))
-          ) {
-            pagamentoMudou = true
-          }
+          // A baixa NÃO vem da tela (16/12/2026): a montagem copia os dados de pagamento
+          // de QUALQUER parcela paga do lote para TODAS as parcelas da linha. Quem decide
+          // se uma parcela está paga é o banco, agora (`travados`). A parcela paga não é
+          // reenviada; as demais vão sem campo de baixa nenhum.
+          const {
+            liquidado: _liq,
+            data_liquidacao: _dl,
+            conta_liquidacao: _cl,
+            valor_liquidacao: _vl,
+            tipo_origem: _to,
+            ...semBaixa
+          } = payload as LancamentoCreate & Record<string, unknown>
           if (idOrigem && originais.includes(idOrigem) && !usados.has(idOrigem)) {
             usados.add(idOrigem)
             if (travados.has(idOrigem)) continue // pago/conciliado: não se reenvia
-            atualizar.push({ id: idOrigem, dados: { ...(payload as LancamentoUpdate), ...marcas } })
+            atualizar.push({
+              id: idOrigem,
+              dados: { ...(semBaixa as LancamentoUpdate), ...marcas },
+            })
           } else {
-            criar.push({ ...payload, ...marcas })
+            criar.push({ ...(semBaixa as LancamentoCreate), ...marcas })
           }
-        }
-        if (pagamentoMudou) {
-          toast({
-            variant: 'destructive',
-            title: 'O pagamento deste lote mudou',
-            description:
-              'Uma parcela que estava paga quando você abriu o lote não está mais. Feche e abra o lançamento de novo antes de salvar.',
-          })
-          setIsSaving(false)
-          return
         }
         const sobras = originais.filter((id) => !usados.has(id))
         if (sobras.some((id) => travados.has(id))) {
