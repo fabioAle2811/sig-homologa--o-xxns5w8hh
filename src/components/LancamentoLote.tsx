@@ -1,12 +1,4 @@
-import React, {
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-  Suspense,
-  lazy,
-} from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ReactDOM from 'react-dom'
 import { ParcelasEditor } from '@/components/lote/ParcelasEditor'
@@ -66,11 +58,10 @@ import {
   type PossibleDuplicateMatch,
   type PossibleDuplicatePayload,
 } from '@/services/lancamentos'
-import { fetchPlanoContasForCompromissos, buildPlanoContaCaminho } from '@/services/compromissos'
+import { fetchPlanoContasForCompromissos } from '@/services/compromissos'
 import useRealtime from '@/hooks/use-realtime'
 import { fetchFormasPgto } from '@/services/formas-pgto'
 import type { FormaPgto } from '@/types/cadastros'
-import type { PlanoContaItem } from '@/types/compromissos'
 import type { RecordModel } from 'pocketbase'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 
@@ -345,6 +336,7 @@ import {
   extractBarcodeFromDescricao,
   extractRelationId,
   filterContasPagamento,
+  opcoesContasLancaveis,
   formatBRDateMask,
   formatCurrency,
   formatCurrencyBR,
@@ -1640,27 +1632,6 @@ export function LancamentoLote({
           optionsConfig?.forcePlanoContasRefresh ?? false,
         )
 
-        const itens: PlanoContaItem[] = records.map((r) => ({
-          id: r.id,
-          codigo: typeof r.codigo === 'number' ? r.codigo : Number(r.codigo || 0),
-          nome: typeof r.nome === 'string' ? r.nome : '',
-          nivel: typeof r.nivel === 'number' ? r.nivel : Number(r.nivel || 1),
-          tipo: typeof r.tipo === 'string' ? r.tipo : '',
-          natureza: typeof r.natureza === 'string' ? r.natureza : '',
-          grupo: typeof r.grupo === 'string' ? r.grupo : '',
-          conta_pai: typeof r.conta_pai === 'string' && r.conta_pai ? r.conta_pai : null,
-          conta_pai_codigo:
-            typeof r.conta_pai_codigo === 'number'
-              ? r.conta_pai_codigo
-              : r.conta_pai_codigo
-                ? Number(r.conta_pai_codigo)
-                : null,
-          conta_pai_nome:
-            typeof r.conta_pai_nome === 'string' && r.conta_pai_nome ? r.conta_pai_nome : null,
-          ativo: Boolean(r.ativo),
-          habilita_compromissos: Boolean(r.habilita_compromissos),
-        }))
-
         // Index records by ID for fast parent lookup
         const recordsById = new Map<string, RecordModel>()
         for (const rec of records) {
@@ -1785,43 +1756,10 @@ export function LancamentoLote({
           })
         })
 
-        // REGRA: Uma conta é "totalizadora" quando possui FILHOS ATIVOS, independentemente do nível.
-        // Conta totalizadora NÃO pode receber valores.
-        // Conta sem filhos ativos (folha) PODE receber valores.
-        // Set com os valores de conta_pai de TODOS os itens ATIVOS:
-        const parentIdsComFilhosAtivos = new Set<string>()
-        for (const item of records) {
-          if (item.ativo) {
-            const pId = extractRelationId(item.conta_pai)
-            if (pId) {
-              parentIdsComFilhosAtivos.add(pId)
-            }
-          }
-        }
-
-        const opts: ComboboxOption[] = records
-          .filter((record) => {
-            // Apenas contas ativas e cujo ID NÃO seja pai de nenhuma conta ativa
-            const isAtivo = Boolean(record.ativo)
-            const isTotalizadora = parentIdsComFilhosAtivos.has(record.id)
-            return isAtivo && !isTotalizadora && record.habilita_lancamentos !== false
-          })
-          .map((record) => {
-            const itemNome = String(record.nome || '').trim()
-            const itemCodigo =
-              typeof record.codigo === 'number' ? record.codigo : Number(record.codigo || 0)
-            const caminho = buildPlanoContaCaminho(itens, record.id)
-            return {
-              value: record.id,
-              label: itemNome,
-              sublabel: caminho || itemNome,
-              searchText: `${itemCodigo} ${itemNome}`.trim(),
-              badge: itemCodigo > 0 ? String(itemCodigo) : undefined,
-            }
-          })
-          .filter((o) => Boolean(o.value && o.label))
-
-        opts.sort((a, b) => (a.sublabel || a.label).localeCompare(b.sublabel || b.label, 'pt-BR'))
+        // REGRA (critério único, 16/12/2026 — ver contaAceitaLancamento em
+        // lancamento-lote/utilitarios.ts): ativa, sem filhos ativos (não totalizadora)
+        // e habilita_lancamentos !== false. O filtro de Item da tela de Lançamentos usa a mesma.
+        const opts: ComboboxOption[] = opcoesContasLancaveis(records)
         setPlanoContasOptions(opts)
         setPlanoContasMap(map)
       } catch (err) {
