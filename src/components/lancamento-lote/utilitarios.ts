@@ -974,7 +974,10 @@ export function filterContasPagamento(
       .replace(/[\u0300-\u036f]/g, '')
     // Resolução de filial: primeiro correspondência exata (evita que "Spazio Santo Disco" case com "Santo Disco"),
     // depois prefixo/sufixo seguro se necessário
+    // FILIAL PELO ID PRIMEIRO (17/12/2026): o seletor do modal guarda o id da filial;
+    // a busca só por nome nunca casava e a conta padrão/filtro por filial falhavam em silêncio.
     const matched =
+      rawFiliaisList.find((f) => Boolean(f) && f.id === cleanFilialNome) ||
       rawFiliaisList.find((f) => {
         const fNorm = String(f.nome || '')
           .toLowerCase()
@@ -1115,7 +1118,10 @@ export function resolveNextContaOnFilialChange(
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
+    // FILIAL PELO ID PRIMEIRO (17/12/2026): o seletor do modal guarda o id da filial;
+    // a busca só por nome nunca casava e a conta padrão/filtro por filial falhavam em silêncio.
     targetFilialRecord =
+      rawFiliaisList.find((f) => Boolean(f) && f.id === cleanFilialNome) ||
       rawFiliaisList.find((f) => {
         const fNorm = String(f.nome || '')
           .toLowerCase()
@@ -1246,7 +1252,9 @@ export function resolveContaPadraoParaForma(
 
   const filiais = Array.isArray(rawFiliaisList) ? rawFiliaisList : []
   const filialNorm = norm(cleanFilial)
+  // Filial pelo id primeiro (17/12/2026): o modal guarda o id; o nome fica para chamadas antigas.
   const targetFilial =
+    filiais.find((f) => Boolean(f) && f.id === cleanFilial) ||
     filiais.find((f) => norm(String(f?.nome || '')) === filialNorm) ||
     filiais.find((f) => {
       const fNorm = norm(String(f?.nome || ''))
