@@ -1546,17 +1546,19 @@ onRecordAfterCreateSuccess((e) => {
               : record.get
                 ? record.get('filial')
                 : record.filial) || ''
+          // Regra da casa: filial SEMPRE pelo id do cadastro Filiais. A busca por nome
+          // que existia aqui foi removida em 17/12/2026; id inválido = sem movimento + log.
           if (filialValue) {
             try {
-              // Se já for ID de filial
               const fById = $app.findRecordById('filiais', String(filialValue))
               if (fById) filialRelationId = fById.id
             } catch (_) {
-              try {
-                // Tenta achar por nome
-                const fByName = $app.findFirstRecordByData('filiais', 'nome', String(filialValue))
-                if (fByName) filialRelationId = fByName.id
-              } catch (_) {}
+              console.warn(
+                '[regra_quantidade_total] filial "' +
+                  String(filialValue) +
+                  '" não é um id do cadastro Filiais; movimento de NF não gerado para o lançamento ' +
+                  lancamentoId,
+              )
             }
           }
 
