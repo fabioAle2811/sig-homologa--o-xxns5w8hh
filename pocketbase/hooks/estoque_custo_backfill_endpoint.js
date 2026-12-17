@@ -13,7 +13,8 @@
 // Régua por movimento (data = dia de Brasília do movimento):
 //   1. documento "estorno_<id>" → custo do movimento estornado (estorno);
 //   2. origem nfe + tipo entrada → custo da nota do lançamento (documento):
-//      valor_peso_kg > 0 ? valor_peso_kg : valor ÷ qtd (nota);
+//      valor_peso_kg > 0 ? valor_peso_kg : valor ÷ quantidade do movimento (a que esta
+//      linha pôs no estoque, já por parcela); por último valor ÷ qtd (nota);
 //   3. demais → média móvel ponderada de 4 meses ATÉ A DATA, igual a
 //      lancamentos_custo_movel.js: compras validadas do item (sku = X ou conta espelho
 //      do insumo; produto = X), janela [dia − 4 meses, fim do dia]; grupo por peso
@@ -75,8 +76,7 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
       let tok =
         lerMapa(headers, 'x-token') || lerMapa(headers, 'x-iftoken') || lerMapa(query, 'token')
       const authHeader = lerMapa(headers, 'authorization')
-      if (!tok && authHeader.toLowerCase().indexOf('bearer ') === 0)
-        tok = authHeader.substring(7).trim()
+      if (!tok && authHeader.toLowerCase().indexOf('bearer ') === 0) tok = authHeader.substring(7).trim()
       if (tok) {
         const chaves = ['ESTOQUE_MOV_TOKEN', 'BACKFILL_PLANO_TOKEN', 'PB_SUPERUSER_TOKEN']
         for (let i = 0; i < chaves.length && !autorizado; i++) {
@@ -163,13 +163,7 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
     // ---------- 3) compras validadas, por item ----------
     const espelho = {}
     try {
-      const contas = $app.findRecordsByFilter(
-        'plano_contas_itens',
-        'origem_tipo = "insumo"',
-        '',
-        0,
-        0,
-      )
+      const contas = $app.findRecordsByFilter('plano_contas_itens', 'origem_tipo = "insumo"', '', 0, 0)
       for (let i = 0; i < contas.length; i++) {
         const sid = contas[i].getString('origem_id')
         if (sid) espelho[contas[i].id] = sid
@@ -270,14 +264,15 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
         try {
           const orig = $app.findRecordById('movimentacoes_estoque', doc.substring(8))
           if (orig.getString('custo_origem') && !refazer) {
-            return { custo: r4(num(orig.get('custo_unitario'))), origem: 'estorno' }
+            return { custo: r4(num(orig.get('custo_unitario'))), origem: 'estorno', motivo: 'estorno' }
           }
           const c = custoDoMovimento(orig, profundidade + 1)
-          return { custo: c.custo, origem: 'estorno' }
+          return { custo: c.custo, origem: 'estorno', motivo: 'estorno<' + (c.motivo || c.origem) }
         } catch (_) {
           // original sumiu: cai na régua da data
         }
       }
+      let motivoNota = ''
       if (m.getString('origem') === 'nfe' && m.getString('tipo') === 'entrada' && doc) {
         let l = porLancamento[doc] || null
         if (!l) {
@@ -289,27 +284,37 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
           }
         }
         if (l) {
-          const cNota = custoDaLinha({ vpk: l.vpk, q: l.q, v: Math.abs(l.v) })
-          if (cNota > 0) return { custo: r4(cNota), origem: 'nota' }
+          // valor_peso_kg; senão valor do lançamento ÷ quantidade que ESTE movimento pôs no
+          // estoque (já dividida por parcela); senão valor ÷ qtd
+          const qMov = Math.abs(num(m.get('quantidade')))
+          let cNota = l.vpk > 0 ? l.vpk : 0
+          if (!(cNota > 0) && Math.abs(l.v) > 0 && qMov > 0) cNota = Math.abs(l.v) / qMov
+          if (!(cNota > 0)) cNota = custoDaLinha({ vpk: 0, q: l.q, v: Math.abs(l.v) })
+          if (cNota > 0) return { custo: r4(cNota), origem: 'nota', motivo: 'nota' }
+          motivoNota = 'nota_sem_valor'
+        } else {
+          motivoNota = 'lancamento_ausente'
         }
       }
       const chave = chaveDoMov(m)
-      if (!chave) return { custo: 0, origem: 'sem_custo' }
-      return custoEm(chave, m.getString('data'))
+      if (!chave) return { custo: 0, origem: 'sem_custo', motivo: 'sem_item' }
+      const cr = custoEm(chave, m.getString('data'))
+      const motivoRegua = cr.origem === 'sem_custo' ? 'sem_compra_do_item' : cr.origem
+      return {
+        custo: cr.custo,
+        origem: cr.origem,
+        motivo: motivoNota ? motivoNota + '>' + motivoRegua : motivoRegua,
+      }
     }
 
     // ---------- 4) lote de movimentos ----------
     const filtro = refazer ? '' : "custo_origem = ''"
-    const lote = $app.findRecordsByFilter(
-      'movimentacoes_estoque',
-      filtro,
-      'data,created',
-      limite,
-      0,
-    )
+    const lote = $app.findRecordsByFilter('movimentacoes_estoque', filtro, 'data,created', limite, 0)
 
     const porOrigem = {}
+    const porMotivo = {}
     const amostra = []
+    const amostraSemCusto = []
     let gravados = 0
     let erros = 0
     let valorTotal = 0
@@ -320,6 +325,20 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
         const qtd = num(m.get('quantidade'))
         const valor = Math.round(qtd * c.custo * 100) / 100
         porOrigem[c.origem] = (porOrigem[c.origem] || 0) + 1
+        const mot = c.motivo || c.origem
+        porMotivo[mot] = (porMotivo[mot] || 0) + 1
+        if (c.custo === 0 && amostraSemCusto.length < 15) {
+          amostraSemCusto.push({
+            id: m.id,
+            data: m.getString('data').slice(0, 10),
+            item: chaveDoMov(m),
+            tipo: m.getString('tipo'),
+            origem: m.getString('origem'),
+            documento: m.getString('documento'),
+            quantidade: qtd,
+            motivo: mot,
+          })
+        }
         if (m.getString('tipo') !== 'ajuste') valorTotal += valor
         if (amostra.length < 15) {
           amostra.push({
@@ -332,6 +351,7 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
             custo_unitario: c.custo,
             valor_total: valor,
             custo_origem: c.origem,
+            motivo: mot,
           })
         }
         if (exec) {
@@ -350,8 +370,7 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
     let pendentes = -1
     try {
       pendentes = Number(
-        $app.countRecords('movimentacoes_estoque', $dbx.exp("COALESCE(custo_origem, '') = ''")) ||
-          0,
+        $app.countRecords('movimentacoes_estoque', $dbx.exp("COALESCE(custo_origem, '') = ''")) || 0,
       )
     } catch (_) {}
 
@@ -363,14 +382,14 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
       gravados: gravados,
       erros: erros,
       por_origem: porOrigem,
+      por_motivo: porMotivo,
       soma_valor_movimentos_sem_inventario: Math.round(valorTotal * 100) / 100,
       pendentes_sem_custo: pendentes,
       amostra: amostra,
+      amostra_sem_custo: amostraSemCusto,
       duracao_ms: Date.now() - t0,
       mensagem: exec
-        ? gravados +
-          ' movimentos receberam custo.' +
-          (pendentes > 0 ? ' Rode de novo para continuar.' : '')
+        ? gravados + ' movimentos receberam custo.' + (pendentes > 0 ? ' Rode de novo para continuar.' : '')
         : 'Simulação: nada foi gravado. Use ?exec=1 para gravar.',
     })
   } catch (err) {
