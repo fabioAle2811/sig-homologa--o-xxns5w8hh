@@ -7109,6 +7109,52 @@ export function LancamentoLote({
     [header.tipo, header.conta_pagamento, header.intervalo_dias, rawContasPagamento],
   )
 
+  // CONTA PADRÃO QUANDO A CONTA VEM VAZIA (Fábio, 16/12/2026).
+  // Rascunhos da importação automática de NF-e chegavam sem Conta Pgto (969 de 971 na
+  // produção) e o modal mostrava o campo vazio. Ao abrir um lançamento com forma e
+  // filial definidas e conta vazia, aplica a mesma regra de quando se escolhe a forma
+  // (resolveContaPadraoParaForma): conta padrão da filial, se compatível com a forma.
+  // Uma vez por combinação filial + forma: se o operador limpar a conta, não volta.
+  const contaPadraoAplicadaRef = useRef<string>('')
+  useEffect(() => {
+    if (!open) {
+      contaPadraoAplicadaRef.current = ''
+      return
+    }
+    if (loadingEditData || isLockedByStatus) return
+    if ((header.conta_pagamento || '').trim()) return
+    if (!header.filial || !header.tipo) return
+    if (rawFiliais.length === 0 || rawContasPagamento.length === 0) return
+    if (formasPgto.length === 0 && !formasPgtoError) return
+    const chave = `${header.filial}|${header.tipo}`
+    if (contaPadraoAplicadaRef.current === chave) return
+    contaPadraoAplicadaRef.current = chave
+    const conta = resolveContaPadraoParaForma(
+      header.filial,
+      header.tipo,
+      rawFiliais,
+      rawContasPagamento,
+      formasPgto,
+      formasPgtoError,
+    )
+    if (!conta) return
+    contaHerdadaRef.current = true
+    setHeader((prev) =>
+      (prev.conta_pagamento || '').trim() ? prev : { ...prev, conta_pagamento: conta },
+    )
+  }, [
+    open,
+    loadingEditData,
+    isLockedByStatus,
+    header.conta_pagamento,
+    header.filial,
+    header.tipo,
+    rawFiliais,
+    rawContasPagamento,
+    formasPgto,
+    formasPgtoError,
+  ])
+
   // Multi-line and installment recurrence detection:
   // When batch has 2+ lines and installment recurrence is active, shared grid edits and recalculation are blocked.
   const hasInstallmentRecurrence =
