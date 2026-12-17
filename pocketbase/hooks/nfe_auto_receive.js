@@ -323,6 +323,12 @@ routerAdd(
         if (aliasMatch && unidadesMedidaCache[aliasMatch]) {
           return unidadesMedidaCache[aliasMatch]
         }
+        // (Fábio, 16/12/2026) O cache guarda as siglas em MAIÚSCULAS ('UNID') e o alias
+        // aponta 'Unid': a busca acima nunca casava e UN/UND ficavam sem unidade
+        // (55 de 91 rascunhos desde 12/12). Procura o alias em maiúsculas.
+        if (aliasMatch && unidadesMedidaCache[String(aliasMatch).toUpperCase()]) {
+          return unidadesMedidaCache[String(aliasMatch).toUpperCase()]
+        }
         // A sigla exata pode estar em caixa diferente no cadastro ('Unid' × 'UNID')
         var siglaLower = String(sigla || '').toLowerCase()
         for (var chaveUn in unidadesMedidaCache) {
@@ -1068,6 +1074,47 @@ routerAdd(
         var tPag = detPagBlock ? extractTag(detPagBlock, 'tPag') : null
         var tipoPgto = mapTipoPgto(tPag) || 'Boleto'
 
+        // CONTA PADRÃO DA FILIAL (Fábio, 16/12/2026). O robô nunca gravava a conta:
+        // na produção, 969 de 971 rascunhos estavam sem Conta Pgto. Mesma regra do modal
+        // (resolveContaPadraoParaForma): a conta padrão da filial entra quando pertence à
+        // filial e está entre as contas compatíveis da forma de pagamento da nota.
+        var contaPadraoNota = ''
+        try {
+          var semAcento = function (v) {
+            var s = String(v || '')
+              .toLowerCase()
+              .trim()
+            var de = 'áàãâäéèêëíìîïóòõôöúùûüç'
+            var para = 'aaaaaeeeeiiiiooooouuuuc'
+            var out = ''
+            for (var ci = 0; ci < s.length; ci++) {
+              var pos = de.indexOf(s.charAt(ci))
+              out += pos >= 0 ? para.charAt(pos) : s.charAt(ci)
+            }
+            return out
+          }
+          var filialRecCp = $app.findRecordById('filiais', filialId)
+          var contaPadraoId = String(filialRecCp.getString('conta_padrao') || '').trim()
+          if (contaPadraoId && tipoPgto) {
+            var contaRecCp = $app.findRecordById('contas_pagamento', contaPadraoId)
+            var filiaisDaConta = contaRecCp.getStringSlice('filiais') || []
+            var pertenceAFilial =
+              filiaisDaConta.length === 0 || filiaisDaConta.indexOf(filialId) >= 0
+            var formasCp = $app.findRecordsByFilter('formas_pgto', '', '', 0, 0)
+            var alvoForma = semAcento(tipoPgto)
+            for (var fi = 0; fi < formasCp.length; fi++) {
+              if (semAcento(formasCp[fi].getString('nome')) !== alvoForma) continue
+              var compativeis = formasCp[fi].getStringSlice('contas_compativeis') || []
+              if (pertenceAFilial && compativeis.indexOf(contaPadraoId) >= 0) {
+                contaPadraoNota = contaPadraoId
+              }
+              break
+            }
+          }
+        } catch (errCp) {
+          console.warn('[nfe_auto_receive] conta padrão da filial não resolvida: ' + errCp)
+        }
+
         // Fornecedor
         var fornecedorRec = getOrCreateFornecedor(emitenteCnpj, emitenteNome)
         var fornecedorId = fornecedorRec ? fornecedorRec.id : ''
@@ -1392,6 +1439,9 @@ routerAdd(
             if (tipoPgto) {
               resumoRec.set('tipo_pgto', tipoPgto)
             }
+            if (contaPadraoNota) {
+              resumoRec.set('conta_pagamento', contaPadraoNota)
+            }
             resumoRec.set('aguardando_aprovacao', true)
             resumoRec.set('origem_importacao', 'importacao-automatica-nfe')
             resumoRec.set('lote_id', invoiceLoteId)
@@ -1546,6 +1596,9 @@ routerAdd(
                 }
                 if (tipoPgto) {
                   rec.set('tipo_pgto', tipoPgto)
+                }
+                if (contaPadraoNota) {
+                  rec.set('conta_pagamento', contaPadraoNota)
                 }
                 // DECOMPOSIÇÃO AUDITÁVEL (mig 0492, 11/12/2026):
                 // valor_produto = vProd do XML; acrescimo_nf = a parte do
