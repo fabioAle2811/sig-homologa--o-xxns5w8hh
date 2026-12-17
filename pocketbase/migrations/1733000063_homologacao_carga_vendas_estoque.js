@@ -68,14 +68,16 @@ migrate(
     const CAMPOS_ITENS =
       'id,cliente,cliente_norm,cmv_cobertura,cmv_detalhe,cmv_status,data,duracao_min,entregador,filial,grupo,hora_entrega,id_ped,lote_id,numero_pedido,observacao,origem,produto,produto_id,quantidade,sabores,valor'
 
+    // temData: a colecao TEM as colunas created/updated? vendas_itens NAO tem
+    // (conferido na definicao da colecao) — incluir essas colunas no INSERT daria
+    // 'no such column' e, por ser migracao transacional, reverteria a carga inteira.
     const PLANO = [
-      { colecao: 'vendas', campos: CAMPOS_VENDAS },
-      { colecao: 'vendas_itens', campos: CAMPOS_ITENS },
-      { colecao: 'movimentacoes_estoque', campos: CAMPOS_MOV },
+      { colecao: 'vendas', campos: CAMPOS_VENDAS, temData: true },
+      { colecao: 'vendas_itens', campos: CAMPOS_ITENS, temData: false },
+      { colecao: 'movimentacoes_estoque', campos: CAMPOS_MOV, temData: true },
     ]
 
     const agora = new Date().toISOString().replace('T', ' ').replace('Z', 'Z')
-    const cab = { Authorization: token }
     const resumo = []
 
     for (let p = 0; p < PLANO.length; p++) {
@@ -83,8 +85,11 @@ migrate(
       const listaCampos = PLANO[p].campos.split(',')
       const colunas = []
       for (let i = 0; i < listaCampos.length; i++) colunas.push(listaCampos[i])
-      colunas.push('created')
-      colunas.push('updated')
+      const temData = PLANO[p].temData === true
+      if (temData) {
+        colunas.push('created')
+        colunas.push('updated')
+      }
       const marcas = []
       for (let i = 0; i < colunas.length; i++) marcas.push('{:v' + i + '}')
       const sql =
@@ -97,6 +102,7 @@ migrate(
         ')'
 
       // contagem esperada, ja autenticado — se vier 0, e falha, nao "verde"
+      const cab = { Authorization: token }
       let esperado = -1
       try {
         const chk = $http.send({
@@ -156,8 +162,10 @@ migrate(
             if (valor !== null && typeof valor === 'object') valor = JSON.stringify(valor)
             params['v' + c] = valor
           }
-          params['v' + listaCampos.length] = agora
-          params['v' + (listaCampos.length + 1)] = agora
+          if (temData) {
+            params['v' + listaCampos.length] = agora
+            params['v' + (listaCampos.length + 1)] = agora
+          }
           try {
             app.db().newQuery(sql).bind(params).execute()
             inseridos++
