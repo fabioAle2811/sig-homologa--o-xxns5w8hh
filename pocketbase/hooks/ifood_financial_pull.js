@@ -766,7 +766,7 @@ cronAdd('ifood_financial_pull', '30 5,13 * * *', function () {
     try {
       baseUrl = $secrets.get('PB_INSTANCE_URL') || ''
     } catch (_) {}
-    if (!baseUrl) baseUrl = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
+    if (!baseUrl) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
     baseUrl = String(baseUrl).replace(/\/+$/, '')
     var suToken = ''
     try {
