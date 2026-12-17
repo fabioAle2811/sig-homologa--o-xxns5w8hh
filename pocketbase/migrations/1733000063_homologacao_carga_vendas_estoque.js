@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-// 1733000062_homologacao_carga_vendas_estoque.js — SOMENTE HOMOLOGAÇÃO (17/12/2026)
+// 1733000063_homologacao_carga_vendas_estoque.js — SOMENTE HOMOLOGAÇÃO (17/12/2026)
 //
 // CORRIGE E EXECUTA a carga que a 1733000061 tentou. Aquela versao rodou VERDE e nao
 // inseriu nada: ela lia a API de producao SEM AUTENTICACAO, e o PocketBase responde
@@ -22,6 +22,7 @@
 
 migrate(
   (app) => {
+    // Trava de seguranca: esta carga e da homologacao.
     let podeRodar = false
     try {
       podeRodar = app.countRecords('vendas') === 0
@@ -29,7 +30,7 @@ migrate(
       podeRodar = false
     }
     if (!podeRodar) {
-      console.log('[1733000062] ja ha vendas nesta base: nada a fazer.')
+      console.log('[1733000063] ja ha vendas nesta base: nada a fazer.')
       return
     }
 
@@ -57,7 +58,7 @@ migrate(
     } catch (err) {
       throw new Error('Falha ao autenticar na producao: ' + String(err))
     }
-    console.log('[1733000062] autenticado na producao.')
+    console.log('[1733000063] autenticado na producao.')
 
     const FILTRO = 'data >= "2026-12-01 00:00:00.000Z"'
     const CAMPOS_MOV =
@@ -163,7 +164,7 @@ migrate(
           } catch (err) {
             falhas++
             if (falhas <= 3) {
-              console.log('[1733000062] falha em ' + colecao + '/' + dado.id + ': ' + String(err))
+              console.log('[1733000063] falha em ' + colecao + '/' + dado.id + ': ' + String(err))
             }
           }
         }
@@ -180,7 +181,7 @@ migrate(
       )
     }
 
-    console.log('[1733000062] ' + resumo.join(' '))
+    console.log('[1733000063] ' + resumo.join(' '))
 
     const prova = []
     const conta = ['vendas', 'vendas_itens', 'movimentacoes_estoque']
@@ -191,7 +192,7 @@ migrate(
         prova.push(conta[i] + '=?')
       }
     }
-    console.log('[1733000062] CONTAGEM FINAL -> ' + prova.join(' '))
+    console.log('[1733000063] CONTAGEM FINAL -> ' + prova.join(' '))
   },
   (app) => {},
 )
