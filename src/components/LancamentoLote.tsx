@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense, lazy } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ReactDOM from 'react-dom'
 import { ParcelasEditor } from '@/components/lote/ParcelasEditor'
@@ -249,29 +249,10 @@ import {
   FileText,
   Pencil,
   Lock,
-  Image as ImageIcon,
   AlertTriangle,
-  CheckCircle2,
   UserCheck,
 } from 'lucide-react'
-// FavorecidoDialog carregado SOB DEMANDA (lazy): remove o último import estático
-// LancamentoLote → pages/Favorecidos (página inteira de 168KB dentro do chunk de
-// /lancamentos), elimina qualquer ciclo residual de inicialização entre os módulos
-// e separa o chunk no build. A movimentação física do diálogo para um arquivo
-// próprio é inviável aqui (Favorecidos.tsx excede o limite de escrita das
-// ferramentas — já documentado). Comportamento do diálogo inalterado.
-const FavorecidoDialogImpl = lazy(() =>
-  import('@/pages/Favorecidos').then((m) => ({ default: m.FavorecidoDialog })),
-)
-
-/** Envolve o diálogo em Suspense mantendo o mesmo nome/ponto de uso de antes. */
-export function FavorecidoDialog(props: React.ComponentProps<typeof FavorecidoDialogImpl>) {
-  return (
-    <Suspense fallback={null}>
-      <FavorecidoDialogImpl {...props} />
-    </Suspense>
-  )
-}
+export { FavorecidoDialog } from './lancamento-lote/FavorecidoDialogSobDemanda'
 import { favorecidosService } from '@/services/favorecidos'
 import * as tiposFavorecidoService from '@/services/tiposFavorecido'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
@@ -302,16 +283,6 @@ export {
 }
 import type { Favorecido, FavorecidoCreateInput } from '@/types/favorecidos'
 import type { TipoFavorecido } from '@/types/tiposFavorecido'
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from '@/components/ui/alert-dialog'
 import { ToastAction } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 
@@ -320,6 +291,9 @@ import { cn } from '@/lib/utils'
 export * from './lancamento-lote/tipos'
 export * from './lancamento-lote/utilitarios'
 export * from './lancamento-lote/SimpleCombobox'
+import { LoteResumoLateral } from './lancamento-lote/LoteResumoLateral'
+import { LoteConferencia } from './lancamento-lote/LoteConferencia'
+import { LoteDialogos } from './lancamento-lote/LoteDialogos'
 import type {
   ComboboxOption,
   GridLine,
@@ -10764,248 +10738,27 @@ export function LancamentoLote({
                     hospedeiro existe; sem hospedeiro, cai no lugar original. */}
                 {(() => {
                   const conferenciaCard = (
-                    <div className="bg-white border border-stone-200/80 rounded-lg p-2 space-y-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-stone-600 flex items-center justify-between gap-2">
-                        <span>Conferência</span>
-                        {/* CHAVE DO XML dentro do quadro Conferência (Fábio, 15/11/2026).
-                            Antes ela vivia numa faixa própria acima do formulário, gastando
-                            uma linha inteira. Aqui ela ocupa o canto do cabeçalho do painel:
-                            mesmo lugar lógico (conferência do XML), zero altura extra.
-                            Legenda só no tooltip. */}
-                        {(draftSummary?.chave_acesso || chaveAcessoLote) && (
-                          <span className="flex items-center gap-1 min-w-0 normal-case tracking-normal font-normal">
-                            <span
-                              className="font-mono text-[9px] text-stone-400 truncate max-w-[150px] cursor-help select-all"
-                              title={`Chave de acesso do XML: ${draftSummary?.chave_acesso || chaveAcessoLote || ''}`}
-                            >
-                              {draftSummary?.chave_acesso || chaveAcessoLote}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const v = String(
-                                  draftSummary?.chave_acesso || chaveAcessoLote || '',
-                                ).trim()
-                                if (!v) return
-                                void navigator.clipboard.writeText(v)
-                                toast({
-                                  title: 'Chave copiada',
-                                  description:
-                                    'Chave de acesso copiada para a área de transferência',
-                                })
-                              }}
-                              aria-label="Copiar chave de acesso"
-                              className="shrink-0 p-0.5 text-stone-400 hover:text-stone-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stone-400 rounded cursor-pointer transition-colors"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
-                        {/* 1. Nº NF */}
-                        <div className="space-y-1">
-                          <div className="h-6 flex items-center">
-                            <Label
-                              htmlFor="header-doc"
-                              className="text-xs font-semibold text-stone-700"
-                            >
-                              Nº NF
-                            </Label>
-                          </div>
-                          <Input
-                            id="header-doc"
-                            type="text"
-                            maxLength={100}
-                            placeholder="Ex: 45281"
-                            value={header.documento}
-                            onChange={(e) =>
-                              setHeader((prev) => ({ ...prev, documento: e.target.value }))
-                            }
-                            disabled={isSaving}
-                            className="min-h-[44px] text-xs bg-white placeholder:text-muted-foreground/45 dark:placeholder:text-muted-foreground/40"
-                            aria-label="Número do documento ou nota fiscal"
-                          />
-                        </div>
-
-                        {/* 2. NF Assinada */}
-                        <div className="space-y-1">
-                          <div className="h-[18px]" />
-                          <div className="flex items-center space-x-2 min-h-[44px] sm:px-1">
-                            <Checkbox
-                              id="header-nf-assinada"
-                              checked={header.nf_assinada}
-                              onCheckedChange={(checked) => {
-                                const isChecked = Boolean(checked)
-                                setHeader((prev) => ({
-                                  ...prev,
-                                  nf_assinada: isChecked,
-                                  conferente_id: isChecked ? prev.conferente_id : '',
-                                }))
-                              }}
-                              disabled={isSaving}
-                              aria-label="NF Assinada"
-                            />
-                            <Label
-                              htmlFor="header-nf-assinada"
-                              className="text-xs font-medium cursor-pointer select-none text-stone-700 whitespace-nowrap"
-                            >
-                              NF Assinada
-                            </Label>
-                          </div>
-                        </div>
-
-                        {/* 3. Conferente */}
-                        <div className="space-y-1">
-                          <div className="h-6 flex items-center">
-                            <Label
-                              htmlFor="header-conferente"
-                              className="text-xs font-semibold text-stone-700"
-                            >
-                              Conferente
-                            </Label>
-                          </div>
-                          <SimpleCombobox
-                            id="header-conferente"
-                            ref={conferenteRef}
-                            value={header.conferente_id}
-                            onChange={(val) =>
-                              setHeader((prev) => ({ ...prev, conferente_id: val }))
-                            }
-                            options={combinedConferentesOptions}
-                            placeholder="Selecione..."
-                            loading={loadingConferentes}
-                            loadingMessage="Carregando..."
-                            emptyStateMessage="Nenhum conferente cadastrado"
-                            noResultsMessage="Nenhum conferente encontrado"
-                            disabled={isSaving || !header.nf_assinada}
-                            ariaLabel="Conferente responsável"
-                            onAutoAdvance={() => advanceFromHeader('conferente')}
-                          />
-                        </div>
-
-                        {/* 4. Código de Barras */}
-                        <div className="space-y-1 col-span-1 sm:col-span-2">
-                          <div className="h-6 flex items-center">
-                            <Label
-                              htmlFor="header-codigo-barras"
-                              className="text-xs font-semibold text-stone-700 whitespace-nowrap truncate"
-                            >
-                              Código de Barras
-                            </Label>
-                          </div>
-                          <Input
-                            id="header-codigo-barras"
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={60}
-                            placeholder="Dígitos do código de barras"
-                            value={header.codigo_barras}
-                            onChange={(e) => {
-                              const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 60)
-                              setHeader((prev) => ({ ...prev, codigo_barras: digitsOnly }))
-                            }}
-                            disabled={isSaving || isLockedByStatus}
-                            className={cn(
-                              'min-h-[44px] text-xs bg-white font-mono placeholder:text-muted-foreground/45 dark:placeholder:text-muted-foreground/40',
-                              isLockedByStatus && 'disabled:cursor-not-allowed disabled:opacity-60',
-                            )}
-                            aria-label="Dígitos do código de barras"
-                          />
-                        </div>
-
-                        {/* 5. Upload de Print (Ctrl+V, drag & drop, clique) */}
-                        <div className="space-y-1 col-span-1 sm:col-span-2">
-                          <div className="h-6 flex items-center justify-between">
-                            <Label
-                              htmlFor="header-print-file"
-                              className="text-xs font-semibold text-stone-700 whitespace-nowrap"
-                            >
-                              Print (Ctrl+V)
-                            </Label>
-                            {printFile && (
-                              <span className="text-[10px] text-stone-500 truncate max-w-[140px]">
-                                {printFile.name}
-                              </span>
-                            )}
-                          </div>
-                          <input
-                            id="header-print-file"
-                            ref={printFileInputRef}
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0]
-                              if (file) {
-                                validateAndSetPrintFile(file)
-                              }
-                            }}
-                          />
-                          <div
-                            tabIndex={0}
-                            role="region"
-                            aria-label="Área de upload de print: cole com Ctrl+V, arraste ou clique para selecionar"
-                            onPaste={handlePrintPaste}
-                            onDrop={handlePrintDrop}
-                            onDragOver={handlePrintDragOver}
-                            onClick={() => {
-                              if (!printFile && !isSaving) {
-                                printFileInputRef.current?.click()
-                              }
-                            }}
-                            className={cn(
-                              'min-h-[44px] px-3 py-1.5 rounded-md border border-dashed text-xs flex items-center justify-between transition-colors outline-hidden focus-visible:ring-2 focus-visible:ring-stone-400 bg-white',
-                              printError
-                                ? 'border-red-400 bg-red-50/30'
-                                : printFile
-                                  ? 'border-stone-300 bg-stone-50'
-                                  : 'border-stone-300 hover:border-stone-400 cursor-pointer',
-                            )}
-                          >
-                            {printPreview ? (
-                              <div className="flex items-center gap-2.5 w-full">
-                                <img
-                                  src={printPreview}
-                                  alt="Preview do print"
-                                  className="w-8 h-8 rounded object-cover border border-stone-200 shrink-0 bg-stone-100"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-[11px] font-medium text-stone-800 truncate">
-                                    {printFile?.name || 'imagem.png'}
-                                  </p>
-                                  <p className="text-[10px] text-stone-500">
-                                    {printFile ? `${(printFile.size / 1024).toFixed(0)} KB` : ''}
-                                  </p>
-                                </div>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  disabled={isSaving}
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleRemovePrint()
-                                  }}
-                                  aria-label="Remover print"
-                                  className="w-11 h-11 min-w-[44px] min-h-[44px] text-stone-500 hover:text-red-600 hover:bg-stone-100 shrink-0"
-                                >
-                                  <X className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2 text-muted-foreground/45 dark:text-muted-foreground/40 text-xs w-full justify-center">
-                                <ImageIcon className="w-4 h-4 text-stone-400 shrink-0" />
-                                <span className="truncate">Cole imagem (Ctrl+V) ou clique</span>
-                              </div>
-                            )}
-                          </div>
-                          {printError && (
-                            <p className="text-[11px] text-red-600 font-medium">{printError}</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                    <LoteConferencia
+                      advanceFromHeader={advanceFromHeader}
+                      chaveAcessoLote={chaveAcessoLote}
+                      combinedConferentesOptions={combinedConferentesOptions}
+                      conferenteRef={conferenteRef}
+                      draftSummary={draftSummary}
+                      handlePrintDragOver={handlePrintDragOver}
+                      handlePrintDrop={handlePrintDrop}
+                      handlePrintPaste={handlePrintPaste}
+                      handleRemovePrint={handleRemovePrint}
+                      header={header}
+                      isLockedByStatus={isLockedByStatus}
+                      isSaving={isSaving}
+                      loadingConferentes={loadingConferentes}
+                      printError={printError}
+                      printFile={printFile}
+                      printFileInputRef={printFileInputRef}
+                      printPreview={printPreview}
+                      setHeader={setHeader}
+                      validateAndSetPrintFile={validateAndSetPrintFile}
+                    />
                   )
                   return conferenciaHost
                     ? ReactDOM.createPortal(conferenciaCard, conferenciaHost)
@@ -12148,198 +11901,18 @@ export function LancamentoLote({
                 aria-label="Resumo ao vivo do lançamento"
                 className="w-full lg:w-[330px] lg:shrink-0 flex flex-col bg-stone-50/70 border border-stone-200 rounded-xl p-3 space-y-3 overflow-y-auto max-h-[40vh] lg:max-h-full"
               >
-                {/* Alerta de Data Atípica (não bloqueante) — limiar de 180 dias / >6 meses */}
-                {dataAtipicaInfo.isAtipica && (
-                  <div
-                    role="alert"
-                    aria-live="polite"
-                    className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 flex items-start gap-2 text-amber-900"
-                  >
-                    <AlertTriangle
-                      className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div className="text-[11px] leading-tight">
-                      <span className="font-semibold block text-amber-950 mb-0.5">
-                        Data atípica detectada
-                      </span>
-                      <span>
-                        A data informada (
-                        <strong className="font-semibold text-amber-950">
-                          {dataAtipicaInfo.dataBr || header.data}
-                        </strong>
-                        ) está a mais de seis meses ({dataAtipicaInfo.diferencaDias} dias) de
-                        distância de hoje. Por favor, confirme que a data é intencional antes de
-                        salvar.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Alerta de Divergência de Valor (não bloqueante) */}
-                {divergenceInfo.hasDivergence && (
-                  <div className="bg-amber-50 border border-amber-300 rounded-lg p-2.5 flex items-start gap-2 text-amber-900">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="text-[11px] leading-tight">
-                      <span className="font-semibold block text-amber-950 mb-0.5">
-                        Divergência de valor
-                      </span>
-                      <span>
-                        O total informado ({formatCurrency(batchTotal)}) difere do documento
-                        original ({formatCurrency(divergenceInfo.refValue)} — diferença de{' '}
-                        {formatCurrency(divergenceInfo.divergenceDiff)}).
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">
-                    Resumo do Lançamento
-                  </h3>
-                  <p className="text-[11px] text-stone-500">
-                    Simulação ao vivo das parcelas e dados
-                  </p>
-                </div>
-
-                {/* Validações ao vivo (indicadores inline não-bloqueantes) */}
-                <div className="bg-white border border-stone-200/80 rounded-lg p-2.5 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-600">
-                      Validações
-                    </span>
-                    {panelValidations.isValid ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Tudo válido
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                        {panelValidations.errors.length}{' '}
-                        {panelValidations.errors.length === 1 ? 'pendência' : 'pendências'}
-                      </span>
-                    )}
-                  </div>
-
-                  {(!panelValidations.isValid ||
-                    (panelValidations.avisos && panelValidations.avisos.length > 0)) && (
-                    <ul className="space-y-1 pt-1 border-t border-stone-100">
-                      {panelValidations.errors.map((err, idx) => (
-                        <li
-                          key={`panel-val-err-${idx}`}
-                          className="flex items-start gap-1.5 text-[11px] text-amber-800 leading-tight"
-                        >
-                          <span className="text-amber-500 font-bold shrink-0">•</span>
-                          <span>{err}</span>
-                        </li>
-                      ))}
-                      {panelValidations.avisos &&
-                        panelValidations.avisos.map((aviso, idx) => (
-                          <li
-                            key={`panel-val-aviso-${idx}`}
-                            className="flex items-start gap-1.5 text-[11px] text-amber-900/90 leading-tight bg-amber-50/60 p-1.5 rounded border border-amber-200/70"
-                          >
-                            <AlertTriangle
-                              className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"
-                              aria-hidden="true"
-                            />
-                            <div className="flex-1">
-                              <span className="font-semibold text-amber-950 text-[10px] uppercase tracking-wide mr-1">
-                                Aviso consultivo:
-                              </span>
-                              <span>{aviso}</span>
-                            </div>
-                          </li>
-                        ))}
-                    </ul>
-                  )}
-                </div>
-
-                {/* General summary */}
-                <div className="bg-white border border-stone-200/80 rounded-lg p-2 space-y-1 text-xs">
-                  <div className="flex justify-between items-start gap-2 py-0.5">
-                    <span className="text-[11px] text-stone-500 font-medium">Descrição:</span>
-                    <span
-                      className="font-semibold text-stone-900 text-right truncate max-w-[250px]"
-                      title={lines[0]?.descricao?.trim() || 'Lançamento em Lote'}
-                    >
-                      {lines[0]?.descricao?.trim() || 'Lançamento em Lote'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-start gap-2 py-0.5">
-                    <span className="text-[11px] text-stone-500 font-medium">Favorecido:</span>
-                    <span
-                      className="font-semibold text-stone-900 text-right truncate max-w-[250px]"
-                      title={(() => {
-                        const favId = (header.favorecido || lines[0]?.favorecido || '').trim()
-                        if (!favId) return '—'
-                        const opt =
-                          combinedFavorecidosOptions.find((o) => o?.value === favId) ||
-                          knownFavorecidosRef.current.get(favId)
-                        return opt?.label || favId
-                      })()}
-                    >
-                      {(() => {
-                        const favId = (header.favorecido || lines[0]?.favorecido || '').trim()
-                        if (!favId) return '—'
-                        const opt =
-                          combinedFavorecidosOptions.find((o) => o?.value === favId) ||
-                          knownFavorecidosRef.current.get(favId)
-                        return opt?.label || favId
-                      })()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-start gap-2 py-0.5">
-                    <span className="text-[11px] text-stone-500 font-medium">Conta:</span>
-                    <span
-                      className="font-semibold text-stone-900 text-right truncate max-w-[250px]"
-                      title={
-                        header.conta_pagamento
-                          ? filteredContasPagamentoOptions.find(
-                              (o) => o.value === header.conta_pagamento,
-                            )?.label ||
-                            rawContasPagamento.find((c) => c.id === header.conta_pagamento)?.nome ||
-                            header.conta_pagamento
-                          : '—'
-                      }
-                    >
-                      {header.conta_pagamento
-                        ? filteredContasPagamentoOptions.find(
-                            (o) => o.value === header.conta_pagamento,
-                          )?.label ||
-                          rawContasPagamento.find((c) => c.id === header.conta_pagamento)?.nome ||
-                          header.conta_pagamento
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-baseline gap-2 pt-1 border-t border-stone-100">
-                    <span className="text-[11px] text-stone-500 font-medium">Valor Total:</span>
-                    <span className="font-mono font-bold text-stone-900 text-sm">
-                      {formatCurrency(batchTotal)}
-                    </span>
-                  </div>
-                  {/* Datas */}
-                  <div className="pt-1 border-t border-stone-100 space-y-0.5 text-[11px]">
-                    <div className="flex justify-between text-stone-600 py-0.5">
-                      <span>Competência:</span>
-                      <span className="font-mono font-medium text-stone-800">
-                        {formatIsoToDateShort(header.data) || '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-stone-600 py-0.5">
-                      <span>Vencimento:</span>
-                      <span className="font-mono font-medium text-stone-800">
-                        {formatIsoToDateShort(header.vencimento_lote) || '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-stone-600 py-0.5">
-                      <span>Pagamento:</span>
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-                        Em aberto
-                      </span>
-                    </div>
-                  </div>{' '}
-                </div>
+                <LoteResumoLateral
+                  batchTotal={batchTotal}
+                  combinedFavorecidosOptions={combinedFavorecidosOptions}
+                  dataAtipicaInfo={dataAtipicaInfo}
+                  divergenceInfo={divergenceInfo}
+                  filteredContasPagamentoOptions={filteredContasPagamentoOptions}
+                  header={header}
+                  knownFavorecidosRef={knownFavorecidosRef}
+                  lines={lines}
+                  panelValidations={panelValidations}
+                  rawContasPagamento={rawContasPagamento}
+                />
 
                 {/* Hospedeiros do espaço vazio (13/11/2026): Conferência e os campos de
                     parcelas descem para cá. Vazio e sem borda quando não há conteúdo. */}
@@ -13014,240 +12587,39 @@ export function LancamentoLote({
           </Button>
         </DialogFooter>
 
-        {/* Diálogo de confirmação para substituição do lote atual por dados do XML ou PDF */}
-        <AlertDialog open={showReplaceDialog} onOpenChange={setShowReplaceDialog}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Substituir lote atual?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {pendingReplaceType === 'pdf'
-                  ? 'O lote atual será substituído pelos dados do PDF. Deseja continuar?'
-                  : 'O lote atual será substituído pelos dados do XML. Deseja continuar?'}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                onClick={() => {
-                  setPendingXmlText(null)
-                  setPendingPdfDataUrl(null)
-                  setShowReplaceDialog(false)
-                  if (xmlFileInputRef.current) {
-                    xmlFileInputRef.current.value = ''
-                  }
-                  if (pdfFileInputRef.current) {
-                    pdfFileInputRef.current.value = ''
-                  }
-                }}
-              >
-                Cancelar
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={async () => {
-                  if (pendingReplaceType === 'pdf') {
-                    const dataToImport = pendingPdfDataUrl
-                    setPendingPdfDataUrl(null)
-                    setShowReplaceDialog(false)
-                    if (dataToImport) {
-                      await executePdfImport(dataToImport)
-                    }
-                  } else {
-                    const textToImport = pendingXmlText
-                    setPendingXmlText(null)
-                    setShowReplaceDialog(false)
-                    if (textToImport) {
-                      await executeXmlImport(textToImport)
-                    }
-                  }
-                }}
-              >
-                Sim, substituir
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* Diálogo inline de Favorecido */}
-        <FavorecidoDialog
-          open={favorecidoDialogOpen}
-          onOpenChange={setFavorecidoDialogOpen}
-          favorecido={favorecidoEditingRecord}
-          activeTipos={tiposFavorecidoList}
-          tiposMap={tiposFavorecidoMap}
-          onSubmit={handleSaveFavorecido}
-          submitting={favorecidoIsSubmitting || favorecidoIsLoadingRecord}
+        <LoteDialogos
+          commitPayloads={commitPayloads}
+          duplicateMatches={duplicateMatches}
+          duplicateTotalCount={duplicateTotalCount}
+          executePdfImport={executePdfImport}
+          executeXmlImport={executeXmlImport}
+          favorecidoDialogOpen={favorecidoDialogOpen}
+          favorecidoEditingRecord={favorecidoEditingRecord}
+          favorecidoIsLoadingRecord={favorecidoIsLoadingRecord}
+          favorecidoIsSubmitting={favorecidoIsSubmitting}
+          handleSaveFavorecido={handleSaveFavorecido}
+          nfeShockMatch={nfeShockMatch}
+          pdfFileInputRef={pdfFileInputRef}
+          pendingPayloadsToSaveRef={pendingPayloadsToSaveRef}
+          pendingPdfDataUrl={pendingPdfDataUrl}
+          pendingReplaceType={pendingReplaceType}
+          pendingXmlText={pendingXmlText}
+          setDuplicateMatches={setDuplicateMatches}
+          setDuplicateTotalCount={setDuplicateTotalCount}
+          setFavorecidoDialogOpen={setFavorecidoDialogOpen}
+          setNfeShockMatch={setNfeShockMatch}
+          setPendingPdfDataUrl={setPendingPdfDataUrl}
+          setPendingXmlText={setPendingXmlText}
+          setShowDuplicatesDialog={setShowDuplicatesDialog}
+          setShowNfeShockDialog={setShowNfeShockDialog}
+          setShowReplaceDialog={setShowReplaceDialog}
+          showDuplicatesDialog={showDuplicatesDialog}
+          showNfeShockDialog={showNfeShockDialog}
+          showReplaceDialog={showReplaceDialog}
+          tiposFavorecidoList={tiposFavorecidoList}
+          tiposFavorecidoMap={tiposFavorecidoMap}
+          xmlFileInputRef={xmlFileInputRef}
         />
-
-        {/* Diálogo de confirmação para choque de NF com rascunho automático ativo */}
-        <AlertDialog
-          open={showNfeShockDialog}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              setShowNfeShockDialog(false)
-              setNfeShockMatch(null)
-              pendingPayloadsToSaveRef.current = null
-            }
-          }}
-        >
-          <AlertDialogContent className="max-w-md">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="text-amber-600 font-bold tracking-wide">
-                Possível duplicata de NF
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-stone-700 text-sm space-y-3">
-                {nfeShockMatch && (
-                  <div className="bg-amber-50/70 border border-amber-200/80 rounded-lg p-3 text-xs space-y-1.5 text-stone-800">
-                    <div>
-                      <span className="font-semibold text-stone-900">Nota Fiscal:</span>{' '}
-                      {nfeShockMatch.documento}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-stone-900">Favorecido:</span>{' '}
-                      {nfeShockMatch.favorecidoNome}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-stone-900">Valor:</span>{' '}
-                      {formatCurrency(nfeShockMatch.valor)}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-stone-900">Parcela:</span>{' '}
-                      {nfeShockMatch.parcela}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-stone-900">Data:</span>{' '}
-                      {nfeShockMatch.data}
-                    </div>
-                  </div>
-                )}
-                <p>
-                  Já existe um rascunho automático ativo desta nota. Salvar novamente pode criar
-                  duplicata na DRE.
-                </p>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter className="gap-2 sm:gap-2">
-              <AlertDialogCancel
-                autoFocus
-                onClick={() => {
-                  setShowNfeShockDialog(false)
-                  setNfeShockMatch(null)
-                  pendingPayloadsToSaveRef.current = null
-                }}
-              >
-                Cancelar
-              </AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-primary hover:bg-[#731e34] text-primary-foreground"
-                onClick={async () => {
-                  const payloads = pendingPayloadsToSaveRef.current
-                  setShowNfeShockDialog(false)
-                  setNfeShockMatch(null)
-                  pendingPayloadsToSaveRef.current = null
-                  if (payloads && payloads.length > 0) {
-                    await commitPayloads(payloads)
-                  }
-                }}
-              >
-                Salvar mesmo assim
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* Diálogo de ALERTA no estilo F360 para possível duplicidade */}
-        <AlertDialog
-          open={showDuplicatesDialog}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) {
-              // Fechar via escape ou clique fora aborta o salvamento sem gravar nada
-              setShowDuplicatesDialog(false)
-              setDuplicateMatches([])
-              setDuplicateTotalCount(0)
-              pendingPayloadsToSaveRef.current = null
-            }
-          }}
-        >
-          <AlertDialogContent className="max-w-lg">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="text-amber-600 font-bold tracking-wide">
-                ALERTA
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-stone-700 text-sm space-y-3">
-                <p>
-                  Foi encontrado um possível lançamento duplicado (mesmo documento, valor, filial e
-                  favorecido). Deseja continuar mesmo assim?
-                </p>
-                {duplicateMatches.length > 0 && (
-                  <div className="bg-stone-50 border border-stone-200 rounded-lg p-3 space-y-2 text-xs">
-                    <div className="font-semibold text-stone-800">
-                      Lançamento(s) similar(es) encontrado(s):
-                    </div>
-                    <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                      {duplicateMatches.map((m) => {
-                        const dateFormatted = isoToBRDate(m.data) || m.data || '-'
-                        const favDisplay = m.favorecidoNome || 'Favorecido não informado'
-                        const docDisplay = m.documento ? `Doc: ${m.documento}` : 'Sem documento'
-                        const valDisplay = formatCurrency(m.valor)
-                        return (
-                          <li
-                            key={m.id}
-                            className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 border-b border-stone-200/70 pb-1.5 last:border-b-0 last:pb-0 text-stone-700"
-                          >
-                            <div className="min-w-0 flex-1 break-words">
-                              <span className="font-medium text-stone-900">{dateFormatted}</span>
-                              {' — '}
-                              <span>{favDisplay}</span>
-                              {m.filial ? ` (${m.filial})` : ''}
-                              {' · '}
-                              <span className="text-stone-500 font-mono break-all">
-                                {docDisplay}
-                              </span>
-                            </div>
-                            <span className="font-semibold text-stone-900 shrink-0 sm:pt-0.5">
-                              {valDisplay}
-                            </span>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    {duplicateTotalCount > duplicateMatches.length && (
-                      <p className="text-[11px] text-stone-500 italic pt-1">
-                        e {duplicateTotalCount - duplicateMatches.length} outro(s) lançamento(s)
-                        similar(es)
-                      </p>
-                    )}
-                  </div>
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter className="gap-2 sm:gap-2">
-              <AlertDialogCancel
-                onClick={() => {
-                  setShowDuplicatesDialog(false)
-                  setDuplicateMatches([])
-                  setDuplicateTotalCount(0)
-                  pendingPayloadsToSaveRef.current = null
-                }}
-              >
-                Não
-              </AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-primary hover:bg-[#731e34] text-primary-foreground"
-                onClick={async () => {
-                  const payloads = pendingPayloadsToSaveRef.current
-                  setShowDuplicatesDialog(false)
-                  setDuplicateMatches([])
-                  setDuplicateTotalCount(0)
-                  pendingPayloadsToSaveRef.current = null
-                  if (payloads && payloads.length > 0) {
-                    await commitPayloads(payloads)
-                  }
-                }}
-              >
-                Sim, continuar
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </DialogContent>
     </Dialog>
   )
