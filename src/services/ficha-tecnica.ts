@@ -98,6 +98,27 @@ function filtroDisponibilidade(filiais: string[]): string {
 }
 
 /**
+ * INSUMO: A FILIAL VEM DO "FILIAL DE DESTINO" (Fabio, 17/12/2026)
+ *
+ * O seletor de insumos filtrava por `skus.filiais`, um campo que NENHUMA tela de
+ * insumo mostra ou edita (herança de importação). O operador configura o "Filial de
+ * destino" (`skus.destino`, JSON com ids de filial) e o insumo seguia invisível:
+ * Tomilho e Mel, criados em 16/12, nao apareciam em ficha nenhuma; so 84 de 368
+ * insumos ativos tinham os dois campos iguais. Decisao do Fabio (opcao A): o insumo
+ * vale pelo `destino`; a migracao 1733000059 somou ao destino as filiais do campo
+ * escondido (nada sumiu de ficha), e o hook skus_filiais_do_destino mantem
+ * `filiais` = `destino` dali em diante. Produtos continuam por `filiais` (esse
+ * campo aparece e e editado no cadastro de produto).
+ */
+function filtroDisponibilidadeInsumo(filiais: string[]): string {
+  const base = 'ativo = true'
+  const ids = filiais.map((f) => String(f).trim()).filter((f) => !!f)
+  if (ids.length === 0) return base
+  const ou = ids.map((f) => `destino ~ "${f.replace(/"/g, '\\"')}"`).join(' || ')
+  return `${base} && (${ou})`
+}
+
+/**
  * REGUA DE NATUREZA DO COMPONENTE (Fabio, 08/12/2026)
  *
  * "regua (conta e MPP) OU (participa_ft = true)"
@@ -207,7 +228,7 @@ export const fichaTecnicaService = {
     filiais?: string[] | null,
   ): Promise<SkuSelectorItem[]> {
     return await pb.collection(COLLECTION_SKUS).getFullList<SkuSelectorItem>({
-      filter: `${filtroDisponibilidade(filiaisDoProduto(filiais, filialId))} && ${FILTRO_NATUREZA_INSUMO}`,
+      filter: `${filtroDisponibilidadeInsumo(filiaisDoProduto(filiais, filialId))} && ${FILTRO_NATUREZA_INSUMO}`,
       sort: 'codigo',
       requestKey: null,
     })
