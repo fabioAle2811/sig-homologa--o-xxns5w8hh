@@ -12,8 +12,8 @@
 // Régua (a mesma da ficha técnica e do CMV por venda):
 //   1. documento "estorno_<id>"      → copia o custo do movimento estornado (estorno);
 //   2. origem nfe + tipo entrada     → custo da própria nota (documento = id do
-//      lançamento): valor_peso_kg > 0 ? valor_peso_kg : valor ÷ qtd (nota) — a mesma
-//      conta que a média móvel faz por lançamento;
+//      lançamento): valor_peso_kg > 0 ? valor_peso_kg : valor ÷ quantidade do
+//      movimento (já por parcela) : valor ÷ qtd (nota);
 //   3. demais (ou se 1/2 não resolverem) → custo vigente do item: skus.custo
 //      (media_4m, ou ultima_compra quando custo_fallback) / produtos.custo_medio
 //      (media_4m); sem custo → 0 e sem_custo.
@@ -38,8 +38,7 @@ onRecordCreate((e) => {
       }
 
       const itemTipo = rec.getString('item_tipo')
-      const itemId =
-        itemTipo === 'produto' ? rec.getString('item_produto') : rec.getString('item_sku')
+      const itemId = itemTipo === 'produto' ? rec.getString('item_produto') : rec.getString('item_sku')
       const tipo = rec.getString('tipo')
       const origem = rec.getString('origem')
       const documento = rec.getString('documento')
@@ -68,8 +67,11 @@ onRecordCreate((e) => {
           const vpk = num(lanc.get('valor_peso_kg'))
           const qtd = num(lanc.get('qtd'))
           const valor = Math.abs(num(lanc.get('valor')))
+          // valor_peso_kg; senão valor ÷ a quantidade que ESTE movimento põe no estoque
+          // (já dividida por parcela); senão valor ÷ qtd
           let cNota = 0
           if (vpk > 0) cNota = vpk
+          else if (valor > 0 && Math.abs(quantidade) > 0) cNota = valor / Math.abs(quantidade)
           else if (qtd > 0 && valor > 0) cNota = valor / qtd
           if (cNota > 0) {
             custo = cNota
