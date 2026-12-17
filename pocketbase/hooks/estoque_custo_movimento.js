@@ -38,7 +38,8 @@ onRecordCreate((e) => {
       }
 
       const itemTipo = rec.getString('item_tipo')
-      const itemId = itemTipo === 'produto' ? rec.getString('item_produto') : rec.getString('item_sku')
+      const itemId =
+        itemTipo === 'produto' ? rec.getString('item_produto') : rec.getString('item_sku')
       const tipo = rec.getString('tipo')
       const origem = rec.getString('origem')
       const documento = rec.getString('documento')

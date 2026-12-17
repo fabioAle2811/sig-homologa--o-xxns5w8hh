@@ -75,7 +75,8 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
       let tok =
         lerMapa(headers, 'x-token') || lerMapa(headers, 'x-iftoken') || lerMapa(query, 'token')
       const authHeader = lerMapa(headers, 'authorization')
-      if (!tok && authHeader.toLowerCase().indexOf('bearer ') === 0) tok = authHeader.substring(7).trim()
+      if (!tok && authHeader.toLowerCase().indexOf('bearer ') === 0)
+        tok = authHeader.substring(7).trim()
       if (tok) {
         const chaves = ['ESTOQUE_MOV_TOKEN', 'BACKFILL_PLANO_TOKEN', 'PB_SUPERUSER_TOKEN']
         for (let i = 0; i < chaves.length && !autorizado; i++) {
@@ -162,7 +163,13 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
     // ---------- 3) compras validadas, por item ----------
     const espelho = {}
     try {
-      const contas = $app.findRecordsByFilter('plano_contas_itens', 'origem_tipo = "insumo"', '', 0, 0)
+      const contas = $app.findRecordsByFilter(
+        'plano_contas_itens',
+        'origem_tipo = "insumo"',
+        '',
+        0,
+        0,
+      )
       for (let i = 0; i < contas.length; i++) {
         const sid = contas[i].getString('origem_id')
         if (sid) espelho[contas[i].id] = sid
@@ -293,7 +300,13 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
 
     // ---------- 4) lote de movimentos ----------
     const filtro = refazer ? '' : "custo_origem = ''"
-    const lote = $app.findRecordsByFilter('movimentacoes_estoque', filtro, 'data,created', limite, 0)
+    const lote = $app.findRecordsByFilter(
+      'movimentacoes_estoque',
+      filtro,
+      'data,created',
+      limite,
+      0,
+    )
 
     const porOrigem = {}
     const amostra = []
@@ -337,7 +350,8 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
     let pendentes = -1
     try {
       pendentes = Number(
-        $app.countRecords('movimentacoes_estoque', $dbx.exp("COALESCE(custo_origem, '') = ''")) || 0,
+        $app.countRecords('movimentacoes_estoque', $dbx.exp("COALESCE(custo_origem, '') = ''")) ||
+          0,
       )
     } catch (_) {}
 
@@ -354,7 +368,9 @@ routerAdd('POST', '/backend/v1/estoque/backfill-custo-movimentos', (e) => {
       amostra: amostra,
       duracao_ms: Date.now() - t0,
       mensagem: exec
-        ? gravados + ' movimentos receberam custo.' + (pendentes > 0 ? ' Rode de novo para continuar.' : '')
+        ? gravados +
+          ' movimentos receberam custo.' +
+          (pendentes > 0 ? ' Rode de novo para continuar.' : '')
         : 'Simulação: nada foi gravado. Use ?exec=1 para gravar.',
     })
   } catch (err) {

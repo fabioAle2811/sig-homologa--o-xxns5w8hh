@@ -37,14 +37,7 @@ migrate(
         new SelectField({
           name: 'custo_origem',
           maxSelect: 1,
-          values: [
-            'nota',
-            'media_4m',
-            'ultima_compra',
-            'compra_posterior',
-            'estorno',
-            'sem_custo',
-          ],
+          values: ['nota', 'media_4m', 'ultima_compra', 'compra_posterior', 'estorno', 'sem_custo'],
         }),
       )
     }
@@ -82,7 +75,10 @@ migrate(
         'O custo é do grupo, não por filial. A venda é baixada pelo cron no dia seguinte: o custo carimbado é o do processamento da baixa.',
     )
     rec.set('status', 'Ativa')
-    rec.set('origem', 'decisão do dono 17/12/2026 — custo no movimento (régua média 4 meses; backfill do passado)')
+    rec.set(
+      'origem',
+      'decisão do dono 17/12/2026 — custo no movimento (régua média 4 meses; backfill do passado)',
+    )
     app.save(rec)
   },
   (app) => {
