@@ -307,7 +307,8 @@ routerAdd(
           } catch (_) {
             baseUrl = ''
           }
-          if (!baseUrl) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
+          if (!baseUrl)
+            throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
           baseUrl = String(baseUrl).replace(/\/+$/, '')
 
           let autoToken = ''
