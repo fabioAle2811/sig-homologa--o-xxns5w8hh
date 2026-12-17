@@ -12,8 +12,17 @@ cronAdd('sentinela_dre_cron', '30 13 * * *', () => {
   d2.setUTCDate(d2.getUTCDate() - 2)
   const de = d2.toISOString().slice(0, 10)
   const ate = d1.toISOString().slice(0, 10)
-  const base = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
   try {
+    // Endereço da própria instância (segredo de sistema do Skip). Sem ele, não
+    // chama ninguém: nunca cair num endereço fixo de outra instância.
+    let base = ''
+    try {
+      base = $secrets.get('PB_INSTANCE_URL') || ''
+    } catch (_b) {
+      base = ''
+    }
+    if (!base) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
+    base = String(base).replace(/\/+$/, '')
     const res = $http.send({
       url:
         base +

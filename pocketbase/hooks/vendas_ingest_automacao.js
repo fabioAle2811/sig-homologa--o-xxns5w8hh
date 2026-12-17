@@ -263,9 +263,17 @@ onRecordAfterCreateSuccess((e) => {
       } catch (_t) {
         tok = ''
       }
-      if (tok) {
+      let base = ''
+      try {
+        base = $secrets.get('PB_INSTANCE_URL') || ''
+      } catch (_b) {
+        base = ''
+      }
+      base = String(base).replace(/\/+$/, '')
+      if (tok && !base) receitaStatus = 'PB_INSTANCE_URL ausente'
+      if (tok && base) {
         const res = $http.send({
-          url: 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev/backend/v1/vendas/consolidar',
+          url: base + '/backend/v1/vendas/consolidar',
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-iftoken': tok },
           body: JSON.stringify({ dia: dia }),
@@ -310,8 +318,17 @@ onRecordAfterCreateSuccess((e) => {
     }
     if (!tok) return
 
+    let base = ''
+    try {
+      base = $secrets.get('PB_INSTANCE_URL') || ''
+    } catch (_b) {
+      base = ''
+    }
+    base = String(base).replace(/\/+$/, '')
+    if (!base) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
+
     const res = $http.send({
-      url: 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev/backend/v1/vendas/consolidar',
+      url: base + '/backend/v1/vendas/consolidar',
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-iftoken': tok },
       body: JSON.stringify({ dia: dia }),

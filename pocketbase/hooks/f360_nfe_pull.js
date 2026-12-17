@@ -307,7 +307,7 @@ routerAdd(
           } catch (_) {
             baseUrl = ''
           }
-          if (!baseUrl) baseUrl = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
+          if (!baseUrl) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
           baseUrl = String(baseUrl).replace(/\/+$/, '')
 
           let autoToken = ''
@@ -471,7 +471,7 @@ cronAdd('f360_nfe_pull', '0 11,23 * * *', () => {
     } catch (_) {
       baseUrl = ''
     }
-    if (!baseUrl) baseUrl = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
+    if (!baseUrl) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
     baseUrl = String(baseUrl).replace(/\/+$/, '')
 
     let suToken = ''

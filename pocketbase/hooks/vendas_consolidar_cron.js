@@ -33,145 +33,11 @@
 // consolidado. Agora: res.json → decodeCharcodes → parse; em falha REAL,
 // imprime rj.erros (a rota devolve erros em ARRAY, não em rj.error).
 // ============================================================================
-// GATILHO HÍBRIDO da baixa de estoque por venda (decisão do Fábio 22/10/2026).
-// Roda NO MESMO TICK do consolidador (10h/13h UTC = 07h/10h BRT): o
-// consolidador consolida D-1 (e D-2 no 2º tick), e em seguida este bloco
-// dispara o gatilho de baixa p/ a MESMA janela — as duas pontas andam juntas.
-// Idempotente: só processa vendas que ainda NÃO têm mov de origem='venda'.
-// ============================================================================
-cronAdd('estoque_gatilho_cron', '0 10,13 * * *', () => {
-  const START = Date.now()
-  const BUDGET = 24000
-
-  function remaining() {
-    const r = (BUDGET - (Date.now() - START)) / 1000
-    return r > 1 ? r : 1
-  }
-
-  function fmtDate(d) {
-    const y = d.getUTCFullYear()
-    const m = String(d.getUTCMonth() + 1).padStart(2, '0')
-    const day = String(d.getUTCDate()).padStart(2, '0')
-    return y + '-' + m + '-' + day
-  }
-
-  function diaMais(d, n) {
-    const dt = new Date(d + 'T00:00:00Z')
-    dt.setUTCDate(dt.getUTCDate() + n)
-    return dt.toISOString().slice(0, 10)
-  }
-
-  function decodeCharcodes(s) {
-    if (!s || !/^[\d,\s]+$/.test(String(s).substring(0, 40))) return s
-    try {
-      const parts = String(s).split(',')
-      let out = ''
-      for (let i = 0; i < parts.length; i++) {
-        if (parts[i] !== '') out += String.fromCharCode(parseInt(parts[i], 10))
-      }
-      if (out.charCodeAt(0) === 0xfeff) out = out.substring(1)
-      return out
-    } catch (_) {
-      return s
-    }
-  }
-
-  try {
-    let baseUrl = ''
-    try {
-      baseUrl = $secrets.get('PB_INSTANCE_URL') || ''
-    } catch (_) {
-      baseUrl = ''
-    }
-    if (!baseUrl) baseUrl = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
-    baseUrl = String(baseUrl).replace(/\/+$/, '')
-
-    let token = ''
-    try {
-      token = $secrets.get('ESTOQUE_MOV_TOKEN') || ''
-    } catch (_) {
-      token = ''
-    }
-    if (!token) {
-      console.log('[estoque_gatilho_cron] ESTOQUE_MOV_TOKEN ausente — não executado.')
-      return
-    }
-
-    // fuso horário America/Sao_Paulo: UTC-3 — "hoje" é o dia de Brasília
-    const hojeUtc = fmtDate(new Date(Date.now() - 3 * 3600 * 1000))
-    const d1 = diaMais(hojeUtc, -1)
-    const tick = new Date().getUTCHours()
-    const janela = tick >= 13 ? { de: diaMais(d1, -1), ate: d1 } : { de: d1, ate: d1 }
-
-    console.log(
-      '[estoque_gatilho_cron] tick ' + tick + 'h UTC — janela: ' + janela.de + ' → ' + janela.ate,
-    )
-
-    const res = $http.send({
-      url: baseUrl + '/backend/v1/estoque/gatilho-vendas?token=' + encodeURIComponent(token),
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(janela),
-      timeout: remaining(),
-    })
-
-    let rj = null
-    try {
-      if (res.json) rj = res.json
-    } catch (_) {
-      rj = null
-    }
-    if (!rj) {
-      try {
-        rj = JSON.parse(decodeCharcodes(String(res.body || '')))
-      } catch (_) {
-        rj = null
-      }
-    }
-
-    if (rj && rj.sucesso) {
-      const t = rj.totais || {}
-      console.log(
-        '[estoque_gatilho_cron] ok — processadas=' +
-          (t.processadas || 0) +
-          ' baixas=' +
-          (t.baixas || 0) +
-          ' semVinculo=' +
-          (t.semVinculo || 0) +
-          ' erros=' +
-          (t.erros || 0) +
-          ' restantes=' +
-          (Array.isArray(rj.restantes) ? rj.restantes.join(',') : '-') +
-          ' | ' +
-          (Array.isArray(rj.dias)
-            ? rj.dias
-                .map(function (x) {
-                  return (
-                    x.dia +
-                    ': ' +
-                    (x.processadas || 0) +
-                    ' proc / ' +
-                    (x.baixas || 0) +
-                    ' baixas / ' +
-                    (x.semVinculo || 0) +
-                    ' semVinc'
-                  )
-                })
-                .join(' | ')
-            : ''),
-      )
-    } else {
-      console.log(
-        '[estoque_gatilho_cron] ERRO HTTP ' +
-          (res.statusCode || 0) +
-          ' — ' +
-          String(rj && (rj.erro || '')).slice(0, 120),
-      )
-    }
-  } catch (errGeral) {
-    console.log('[estoque_gatilho_cron] Erro geral: ' + String(errGeral))
-  }
-})
+// O gatilho da baixa de estoque por venda NÃO roda mais aqui: tem cron próprio
+// em estoque_gatilho_cron.js (a cada 20 min, D-1..D-7). Até 16/12/2026 este
+// arquivo registrava um segundo cronAdd com o MESMO nome 'estoque_gatilho_cron'
+// (10h/13h UTC, D-1/D-2); nome repetido deixa qual dos dois vale ao acaso da
+// ordem de carga. Removido.
 
 cronAdd('vendas_consolidar_cron', '0 10,13 * * *', () => {
   const START = Date.now()
@@ -247,7 +113,7 @@ cronAdd('vendas_consolidar_cron', '0 10,13 * * *', () => {
     } catch (_) {
       baseUrl = ''
     }
-    if (!baseUrl) baseUrl = 'https://gestao-de-insumos-f9832.shrd00.internal.goskip.dev'
+    if (!baseUrl) throw new Error('PB_INSTANCE_URL ausente: chamada à própria instância cancelada')
     baseUrl = String(baseUrl).replace(/\/+$/, '')
 
     let token = ''
