@@ -277,6 +277,90 @@ routerAdd(
         }
       } catch (_) {}
 
+      // QUANTIDADE E UNIDADE DA LINHA DE NF — Onda 1 (decisão do dono, 17/12/2026).
+      // Com item vinculado, a quantidade vai para a UNIDADE DE CONTAGEM do item e o
+      // rótulo é essa unidade:
+      //   1. fator explícito do De-Para (fornecedor + código, confirmado por pessoa,
+      //      diferente de 1) → qCom × fator (ou ÷, conforme a direção);
+      //   2. item contado em KG e a nota traz peso líquido → o peso;
+      //   3. sigla da nota equivalente à de contagem (regra da casa: Kg é o que se
+      //      fraciona, sólido ou líquido) → KG/KGS/KILO/LT/L = 1; G/GR/ML = 0,001;
+      //      UN/UND/UNID/PC/PÇ = 1 para Unid; mesma sigla = 1 → qCom × multiplicador.
+      // Sem item, sem unidade de contagem ou sem equivalência o robô NÃO chuta: grava
+      // como antes (peso líquido, rotulado KG; senão a quantidade da nota com a sigla
+      // da nota) e a linha fica para revisão. O FCCE do cadastro continua sem converter.
+      var decidirQuantidadeUnidade = function (o) {
+        var norm = function (s) {
+          return String(s || '')
+            .trim()
+            .toUpperCase()
+        }
+        var u = norm(o.uCom)
+        var c = norm(o.contagem)
+        var qCom = Number(o.qCom) || 0
+        var peso = o.pesoL !== null && o.pesoL !== undefined ? Number(o.pesoL) || 0 : 0
+        var f = Number(o.fatorDepara) || 0
+        var r4q = function (n) {
+          return Math.round(n * 10000) / 10000
+        }
+        var EQ_KG = {
+          KG: 1,
+          KGS: 1,
+          KILO: 1,
+          KILOS: 1,
+          QUILO: 1,
+          QUILOS: 1,
+          KILOGRAMA: 1,
+          QUILOGRAMA: 1,
+          LT: 1,
+          LTS: 1,
+          L: 1,
+          LITRO: 1,
+          LITROS: 1,
+          G: 0.001,
+          GR: 0.001,
+          GRS: 0.001,
+          GRAMA: 0.001,
+          GRAMAS: 0.001,
+          ML: 0.001,
+        }
+        var EQ_UN = {
+          UN: 1,
+          UND: 1,
+          UNID: 1,
+          UNIDADE: 1,
+          UNIDADES: 1,
+          PC: 1,
+          PCA: 1,
+          PÇ: 1,
+          PECA: 1,
+          PEÇA: 1,
+        }
+        var comoAntes = function (regra) {
+          if (peso > 0) return { qtd: r4q(peso), sigla: 'KG', regra: regra + ':peso' }
+          return { qtd: r4q(qCom), sigla: String(o.uCom || '').trim(), regra: regra + ':nota' }
+        }
+        if (!o.temSku) return comoAntes('sem_item')
+        if (!c) return comoAntes('sem_contagem')
+        if (f > 0 && f !== 1 && qCom > 0) {
+          return {
+            qtd: r4q(o.direcaoDepara === 'dividir' ? qCom / f : qCom * f),
+            sigla: String(o.contagem).trim(),
+            regra: 'depara',
+          }
+        }
+        if (c === 'KG' && peso > 0)
+          return { qtd: r4q(peso), sigla: String(o.contagem).trim(), regra: 'peso' }
+        var m = null
+        if (u && u === c) m = 1
+        else if (c === 'KG' && EQ_KG[u] !== undefined) m = EQ_KG[u]
+        else if ((c === 'UNID' || c === 'UN') && EQ_UN[u] !== undefined) m = EQ_UN[u]
+        if (m !== null && qCom > 0) {
+          return { qtd: r4q(qCom * m), sigla: String(o.contagem).trim(), regra: 'equivalencia' }
+        }
+        return comoAntes('sem_equivalencia')
+      }
+
       var resolveUnidadeMedida = function (uComRaw) {
         if (!uComRaw) return null
         var sigla = cleanStr(uComRaw).toUpperCase()
@@ -493,6 +577,8 @@ routerAdd(
           var skuId = null
           var skuLabel = null
           var fatorConversao = 1
+          var direcaoDepara = 'multiplicar'
+          var fonteFator = ''
           var confianca = null
           var contaResolvida = null
 
@@ -504,6 +590,9 @@ routerAdd(
               if (dCod1 === codigoProduto) {
                 matched = true
                 skuId = dRec1.getString('sku')
+                direcaoDepara =
+                  String(dRec1.getString('direcao') || '') === 'dividir' ? 'dividir' : 'multiplicar'
+                fonteFator = 'depara'
                 var fcRaw1 = dRec1.get('fator_conversao')
                 fatorConversao =
                   fcRaw1 !== null && fcRaw1 !== undefined && Number(fcRaw1) > 0 ? Number(fcRaw1) : 1
@@ -531,6 +620,9 @@ routerAdd(
               ) {
                 matched = true
                 skuId = dRec2.getString('sku')
+                direcaoDepara =
+                  String(dRec2.getString('direcao') || '') === 'dividir' ? 'dividir' : 'multiplicar'
+                fonteFator = 'depara'
                 var fcRaw2 = dRec2.get('fator_conversao')
                 fatorConversao =
                   fcRaw2 !== null && fcRaw2 !== undefined && Number(fcRaw2) > 0 ? Number(fcRaw2) : 1
@@ -612,6 +704,8 @@ routerAdd(
               skuId: skuId || null,
               skuLabel: skuLabel || null,
               fator_conversao: fatorConversao,
+              direcao: direcaoDepara,
+              fonte_fator: fonteFator,
               confianca: confianca,
               conta: contaResolvida || null,
               conta_resolvida: contaResolvida || null,
@@ -1229,6 +1323,7 @@ routerAdd(
         // Resolução item a item via de-para
         var deparaResolvedMap = {}
         var deparaSkuResolvedMap = {}
+        var deparaFatorMap = {}
         if (fornecedorId && parsedItens.length > 0) {
           try {
             var deparaQueryItens = parsedItens.map(function (it) {
@@ -1249,6 +1344,17 @@ routerAdd(
                 var skuAchado = dItem && dItem.matched ? dItem.skuId || null : null
                 if (skuAchado) {
                   deparaSkuResolvedMap[dr] = skuAchado
+                }
+                if (
+                  dItem &&
+                  dItem.matched &&
+                  dItem.fonte_fator === 'depara' &&
+                  Number(dItem.fator_conversao) > 0
+                ) {
+                  deparaFatorMap[dr] = {
+                    fator: Number(dItem.fator_conversao),
+                    direcao: dItem.direcao,
+                  }
                 }
               }
             }
@@ -1500,6 +1606,27 @@ routerAdd(
                   : Number(item.quantidade || 0)
               var itemVUnCom = item.vUnCom !== undefined ? item.vUnCom : item.valor_unitario || 0
               var itemPeso = item.peso !== undefined && item.peso !== null ? item.peso : null
+              // Onda 1: quantidade e unidade decididas pela unidade de contagem do item
+              var contagemItem = ''
+              if (itemSku) {
+                try {
+                  contagemItem =
+                    $app.findRecordById('skus', String(itemSku)).getString('unidade_contagem') || ''
+                } catch (_) {
+                  contagemItem = ''
+                }
+              }
+              var fatorDeparaItem = deparaFatorMap[itIndex] || null
+              var decisaoUn = decidirQuantidadeUnidade({
+                temSku: Boolean(itemSku),
+                contagem: contagemItem,
+                uCom: item.uCom || item.unidade || '',
+                qCom: itemGrandeza,
+                pesoL: itemPeso,
+                fatorDepara: fatorDeparaItem ? fatorDeparaItem.fator : 0,
+                direcaoDepara: fatorDeparaItem ? fatorDeparaItem.direcao : '',
+              })
+              itemUnidadeId = decisaoUn.sigla ? resolveUnidadeMedida(decisaoUn.sigla) : null
 
               var buildItemBaseRecord = function () {
                 var rec = new Record(lancamentosCol)
@@ -1535,12 +1662,8 @@ routerAdd(
                 // QTD do Mogo e o que o usuário preenche à mão quando edita um XML.
                 // Antes disto, sem `pesoL`, o campo ficava vazio e o motor caía em
                 // `qtd` — que agora é sempre 1.
-                var grandezaFinal = 0
-                if (itemPeso !== null && itemPeso > 0) {
-                  grandezaFinal = itemPeso
-                } else if (itemGrandeza > 0) {
-                  grandezaFinal = itemGrandeza
-                }
+                // Onda 1: a grandeza vem da decisão acima (unidade de contagem do item)
+                var grandezaFinal = decisaoUn.qtd > 0 ? decisaoUn.qtd : 0
                 if (grandezaFinal > 0) {
                   // O `peso_total` guarda a quantidade em UNIDADES de compra
                   // (é o Qtd/Peso da tela, opção A). O $ Unit tem de ser por
