@@ -31,6 +31,7 @@ import {
   addMonthsClamped,
   recalculateFollowingInstallments,
 } from '@/lib/cartao-vencimento'
+import { resolveContaPadraoParaForma } from './lancamento-lote/utilitarios'
 
 describe('commitPendingFavorecidoSelection and Favorecido actions', () => {
   it('resolves pending text by exact match or unique partial match and returns the resolved id', () => {
@@ -654,6 +655,50 @@ describe('LancamentoLote formatting and expression helpers', () => {
         contas_compativeis: [],
       },
     ]
+
+    it('aceita o ID da filial (o seletor do modal guarda o id) — 17/12/2026', () => {
+      const porId = filterContasPagamento(mockContas, 'fil_sd', mockFiliais, 'Boleto', mockFormas)
+      const porNome = filterContasPagamento(
+        mockContas,
+        'Santo Disco',
+        mockFiliais,
+        'Boleto',
+        mockFormas,
+      )
+      expect(porId.selectedFilialId).toBe('fil_sd')
+      expect(porId.filteredContas.map((c) => c.id)).toEqual(porNome.filteredContas.map((c) => c.id))
+    })
+
+    it('conta padrão da filial resolve com o ID da filial — 17/12/2026', () => {
+      expect(
+        resolveContaPadraoParaForma('fil_sd', 'Boleto', mockFiliais, mockContas, mockFormas),
+      ).toBe('conta_sd_sicredi')
+      expect(
+        resolveContaPadraoParaForma('Santo Disco', 'Boleto', mockFiliais, mockContas, mockFormas),
+      ).toBe('conta_sd_sicredi')
+    })
+
+    it('troca de filial pelo ID herda a conta padrão da nova filial — 17/12/2026', () => {
+      expect(
+        resolveNextContaOnFilialChange(
+          'conta_sd_sicredi',
+          'fil_sp',
+          mockFiliais,
+          mockContas,
+          'Boleto',
+          mockFormas,
+        ),
+      ).toBe(
+        resolveNextContaOnFilialChange(
+          'conta_sd_sicredi',
+          'Spazio',
+          mockFiliais,
+          mockContas,
+          'Boleto',
+          mockFormas,
+        ),
+      )
+    })
 
     it('filtra contas apenas pela filial selecionada quando nenhuma forma de pgto possui restrição', () => {
       const result = filterContasPagamento(mockContas, 'Santo Disco', mockFiliais, '', mockFormas)
