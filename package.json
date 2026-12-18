@@ -2,7 +2,7 @@
   "name": "skip-react-template",
   "description": "Sistema Integrado de Gestão - Grupo Santo Disco",
   "private": true,
-  "version": "0.0.110",
+  "version": "0.0.113",
   "type": "module",
   "scripts": {
     "start": "vite dev",
