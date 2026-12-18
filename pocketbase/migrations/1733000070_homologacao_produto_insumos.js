@@ -1,20 +1,26 @@
 /// <reference types="pocketbase" />
 // 1733000070_homologacao_produto_insumos.js — SOMENTE HOMOLOGACAO (17/12/2026)
 //
-// CARGA DA FICHA TECNICA — 2a execucao. A 1733000069 marcou aplicado e NAO gravou
-// nada: usei "INSERT OR IGNORE" e ele pulou todas as linhas que violavam constraint
-// sem levantar erro; o contador dizia 133 inseridos e a ficha ficou em 321.
-// Migracao aplicada e imutavel, entao a correcao vem em versao nova.
+// ARQUIVO CORRIGIDO NO LUGAR: a 1a submissao desta versao falhou com
+// "NOT NULL constraint failed: produto_insumos.observacao". O guia manda corrigir
+// a migracao failed no proprio arquivo (nao criar outra para o mesmo fim).
 //
-// Mudancas em relacao a 1733000069:
-//   * "INSERT INTO" puro — o erro aparece em vez de ser engolido;
-//   * o catch LEVANTA, nao conta falha e segue;
-//   * no fim, confere a contagem: se nao subiu, falha.
-//     Contar insercao sem conferir a contagem nao prova nada.
+// CARGA DA FICHA TECNICA. Medido em 17/12 21h: producao 456 x homologacao 321.
 //
-// Medido em 17/12 21h: producao 456 linhas x homologacao 321 -> faltam 135.
-// Decide sozinha o que carregar (diff das duas bases + integridade das referencias),
-// sem lista de ids escrita a mao. Preserva created/updated originais.
+// A CAUSA RAIZ, provada nesta sequencia (nao foi palpite):
+//   1733000069 aplicou "com sucesso" e nao gravou nada. O log dizia 133 inseridos.
+//     -> o SQL era "INSERT OR IGNORE", que pula a linha que viola constraint
+//        SEM levantar erro. Contador subia, dado nao entrava.
+//   esta versao trocou para "INSERT INTO" e o erro apareceu:
+//     -> "constraint failed: NOT NULL constraint failed: produto_insumos.observacao"
+//     O SQLite tem essas colunas como NOT NULL (heranca do schema de producao)
+//     e eu mandava null. Agora texto ausente vira string vazia.
+//
+// LICAO (vale para carga futura): "INSERT OR IGNORE" + contador de laco e prova
+// FALSA. Use INSERT puro e confira a CONTAGEM no fim.
+//
+// DESENHO: decide sozinha o que carregar (diff das duas bases + integridade das
+// referencias), sem lista de ids escrita a mao. Preserva created/updated originais.
 
 migrate(
   (app) => {
@@ -66,30 +72,35 @@ migrate(
       throw new Error('A ficha local veio vazia: abortar, nao ha o que comparar.')
     }
 
-    const producao = []
-    let pagina = 1
-    for (;;) {
-      const res = $http.send({
-        url:
-          BASE +
-          '/api/collections/' +
-          colecao +
-          '/records?perPage=500&fields=' +
-          encodeURIComponent(CAMPOS) +
-          '&page=' +
-          pagina,
-        method: 'GET',
-        headers: cab,
-        timeout: 90,
-      })
-      if (res.statusCode !== 200 || !res.json) {
-        throw new Error('Producao recusou a pagina ' + pagina + ': HTTP ' + res.statusCode)
+    function lerProducao(url, rotulo) {
+      const saida = []
+      let pagina = 1
+      for (;;) {
+        const res = $http.send({
+          url: url + '&page=' + pagina,
+          method: 'GET',
+          headers: cab,
+          timeout: 90,
+        })
+        if (res.statusCode !== 200 || !res.json) {
+          throw new Error(rotulo + ' recusou a pagina ' + pagina + ': HTTP ' + res.statusCode)
+        }
+        const itens = res.json.items || []
+        for (let i = 0; i < itens.length; i++) saida.push(itens[i])
+        if (itens.length < 500) break
+        pagina++
       }
-      const itens = res.json.items || []
-      for (let i = 0; i < itens.length; i++) producao.push(itens[i])
-      if (itens.length < 500) break
-      pagina++
+      return saida
     }
+
+    const producao = lerProducao(
+      BASE +
+        '/api/collections/' +
+        colecao +
+        '/records?perPage=500&fields=' +
+        encodeURIComponent(CAMPOS),
+      'producao',
+    )
     if (producao.length === 0) {
       throw new Error('A producao devolveu zero linhas: abortar.')
     }
@@ -145,10 +156,15 @@ migrate(
       const dado = validos[i]
       const params = {}
       for (let c = 0; c < listaCampos.length; c++) {
-        let valor = dado[listaCampos[c]]
-        if (valor === undefined) valor = null
-        if (valor === '') valor = null
+        const campo = listaCampos[c]
+        let valor = dado[campo]
         if (valor !== null && typeof valor === 'object') valor = JSON.stringify(valor)
+        if (valor === null || valor === undefined) {
+          if (campo === 'observacao' || campo === 'unidade') valor = ''
+          else if (campo === 'sku_id' || campo === 'produto_componente_id') valor = ''
+          else if (campo === 'quantidade' || campo === 'ordem') valor = 0
+          else valor = null
+        }
         params['v' + c] = valor
       }
       try {
@@ -164,8 +180,6 @@ migrate(
             String(dado.produto_id) +
             ', sku_id=' +
             String(dado.sku_id) +
-            ', componente=' +
-            String(dado.produto_componente_id) +
             '): ' +
             String(err),
         )
