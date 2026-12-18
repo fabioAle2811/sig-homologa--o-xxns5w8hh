@@ -69,7 +69,12 @@ routerAdd('POST', '/backend/v1/ficha/individuais', (e) => {
       }
     } catch (_) {}
     if (!autorizado) {
-      const tok = lerMapa(headers, 'x-token')
+      // requestInfo().headers vem com "-" trocado por "_" (x_token); o cabeçalho cru é a fonte
+      let tok = ''
+      try {
+        tok = String(e.request.header.get('X-Token') || '').trim()
+      } catch (_) {}
+      if (!tok) tok = lerMapa(headers, 'x_token') || lerMapa(headers, 'x-token')
       let bruto = ''
       try {
         bruto = String($secrets.get('FT_INDIVIDUAIS_TOKEN') || '').trim()
