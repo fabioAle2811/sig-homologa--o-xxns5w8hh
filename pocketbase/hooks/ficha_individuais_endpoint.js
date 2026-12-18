@@ -120,12 +120,41 @@ routerAdd('POST', '/backend/v1/ficha/individuais', (e) => {
     const kitG = kitsG[0].id
     const kitI = kitsI[0].id
 
+    // Categoria: o texto `produtos.categoria` deixou de ser gravado pela tela em 08/12
+    // (produto novo nasce vazio); a categoria real é a conta N3 (`plano_conta_pai`).
+    // Junta os dois: produtos com o texto da categoria + todos os produtos ativos das
+    // mesmas contas N3 que esses produtos usam.
     const porCategoria = function (cat) {
-      return (
+      const porTexto =
         $app.findRecordsByFilter('produtos', 'categoria = {:c} && ativo = true', 'codigo', 0, 0, {
           c: cat,
         }) || []
-      )
+      const vistos = {}
+      const contas = {}
+      const out = []
+      for (let i = 0; i < porTexto.length; i++) {
+        vistos[porTexto[i].id] = true
+        out.push(porTexto[i])
+        const pc = porTexto[i].getString('plano_conta_pai')
+        if (pc) contas[pc] = true
+      }
+      for (const pc in contas) {
+        const daConta =
+          $app.findRecordsByFilter(
+            'produtos',
+            'plano_conta_pai = {:pc} && ativo = true',
+            'codigo',
+            0,
+            0,
+            { pc: pc },
+          ) || []
+        for (let i = 0; i < daConta.length; i++) {
+          if (vistos[daConta[i].id]) continue
+          vistos[daConta[i].id] = true
+          out.push(daConta[i])
+        }
+      }
+      return out
     }
     const grandes = porCategoria(CAT_GRANDE)
     const individuais = porCategoria(CAT_INDIVIDUAL)
