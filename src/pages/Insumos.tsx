@@ -82,15 +82,7 @@ import type {
 /* ----------------------------- constants ----------------------------- */
 
 const NATUREZAS: Natureza[] = ['Insumo', 'Produção', 'Venda']
-const INSUMO_SUB_NATUREZAS: SubNatureza[] = ['Matéria-prima', 'Consumo interno', 'Intermediário']
-const SUB_NATUREZAS: SubNatureza[] = [
-  'Matéria-prima',
-  'Consumo interno',
-  'Intermediário',
-  'Acabado',
-  'Revenda',
-  'Produzido',
-]
+// Sub-naturezas: a grade lê o cadastro `sub_naturezas` (18/12/2026); as listas fixas saíram.
 const DESTINOS: Destino[] = ['Santo Disco', 'Spazio Santo Disco', 'Ambas', 'BSide']
 const PAGE_SIZES = [50, 100, 150]
 
@@ -160,7 +152,7 @@ const BULK_FIELDS = [
   { value: 'natureza', label: 'Natureza' },
   { value: 'sub_natureza', label: 'Sub-natureza' },
   { value: 'destino', label: 'Filial' },
-  { value: 'grupo', label: 'Grupo' },
+  // grupo saiu da edição em massa (18/12/2026): vem da conta N3 do Plano (hook derivado_do_plano.js)
   { value: 'marca', label: 'Marca' },
   { value: 'ativo', label: 'Ativo' },
   // conta_estoque saiu da edição em massa (16/12/2026): Controla Estoque é definido no Plano de Contas
@@ -554,6 +546,29 @@ export default function Insumos() {
     for (const s of subNaturezasCad) m.set(s.id, s.nome)
     return m
   }, [subNaturezasCad])
+  /**
+   * SUB-NATUREZA PELO CADASTRO (Fabio, 18/12/2026).
+   * A grade usava uma lista fixa de 6 nomes, sem filtrar pela natureza do item: nao
+   * conhecia 'Embalagem' e oferecia 'Acabado'/'Revenda' para Insumo. Agora celula,
+   * filtro e edicao em massa usam a colecao `sub_naturezas` (ativas), filtrada pela
+   * natureza — mesma regua da ficha do insumo.
+   */
+  const subNaturezasPorNatureza = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const s of subNaturezasCad) {
+      if (s.ativo === false) continue
+      const nat = naturezaIdToName.get(s.natureza_id) || ''
+      if (!nat) continue
+      const lista = m.get(nat) || []
+      lista.push(s.nome)
+      m.set(nat, lista)
+    }
+    return m
+  }, [subNaturezasCad, naturezaIdToName])
+  const subNaturezasAtivas = useMemo(
+    () => subNaturezasCad.filter((s) => s.ativo !== false),
+    [subNaturezasCad],
+  )
   const marcaIdToName = useMemo(() => {
     const m = new Map<string, string>()
     for (const mc of marcasCad) m.set(mc.id, mc.nome)
@@ -941,7 +956,7 @@ export default function Insumos() {
       bulkField === 'conta_estoque'
     )
       return bulkValue !== ''
-    if (bulkField === 'grupo' || bulkField === 'marca') return bulkTextValue.trim() !== ''
+    if (bulkField === 'marca') return bulkTextValue.trim() !== ''
     if (bulkField === 'fornecedor' || bulkField === 'destino') return true
     return false
   })()
@@ -959,8 +974,6 @@ export default function Insumos() {
       value = bulkFiliais
     } else if (bulkField === 'fornecedor') {
       value = bulkFornecedores
-    } else if (bulkField === 'grupo') {
-      value = bulkTextValue.trim()
     } else if (bulkField === 'marca') {
       const trimmed = bulkTextValue.trim()
       const target = marcasByName.get(trimmed)
@@ -980,6 +993,19 @@ export default function Insumos() {
       const target = subNaturezasByName.get(bulkValue)
       if (!target) {
         styledToast(toast, 'error', 'Sub-natureza não encontrada.')
+        return
+      }
+      // Só aplica a itens da mesma natureza da sub-natureza escolhida (regra da ficha).
+      const naturezaAlvo = naturezaIdToName.get(target.natureza_id) || ''
+      const foraDaNatureza = items.filter(
+        (it) => selectedIds.has(it.id) && naturezaLabel(it, naturezaIdToName) !== naturezaAlvo,
+      ).length
+      if (foraDaNatureza > 0) {
+        styledToast(
+          toast,
+          'error',
+          `${foraDaNatureza} ${foraDaNatureza === 1 ? 'item selecionado não é' : 'itens selecionados não são'} da natureza ${naturezaAlvo || '—'}. "${target.nome}" só vale para ${naturezaAlvo || '—'}.`,
+        )
         return
       }
       value = target.id
@@ -1016,6 +1042,8 @@ export default function Insumos() {
     selectedIds,
     naturezasById,
     subNaturezasByName,
+    naturezaIdToName,
+    items,
     marcasByName,
     toast,
     clearSelection,
@@ -1526,7 +1554,10 @@ export default function Insumos() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Todos">Todos</SelectItem>
-              {INSUMO_SUB_NATUREZAS.map((s) => (
+              {(naturezaFilter !== 'Todos'
+                ? subNaturezasPorNatureza.get(naturezaFilter) || []
+                : Array.from(new Set(subNaturezasAtivas.map((s) => s.nome)))
+              ).map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
                 </SelectItem>
@@ -1781,6 +1812,7 @@ export default function Insumos() {
         visibleColumnDefsLength={visibleColumnDefs.length}
         naturezaIdToName={naturezaIdToName}
         subNaturezaIdToName={subNaturezaIdToName}
+        subNaturezasPorNatureza={subNaturezasPorNatureza}
         marcaIdToName={marcaIdToName}
         filialIdToName={filialIdToName}
         filiais={filiais}
@@ -2173,12 +2205,14 @@ export default function Insumos() {
                 <SelectValue placeholder="Selecionar valor..." />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Matéria-prima">Matéria-prima</SelectItem>
-                <SelectItem value="Consumo interno">Consumo interno</SelectItem>
-                <SelectItem value="Intermediário">Intermediário</SelectItem>
-                <SelectItem value="Acabado">Acabado</SelectItem>
-                <SelectItem value="Revenda">Revenda</SelectItem>
-                <SelectItem value="Produzido">Produzido</SelectItem>
+                {subNaturezasAtivas.map((s) => (
+                  <SelectItem key={s.id} value={s.nome}>
+                    {s.nome}
+                    {naturezaIdToName.get(s.natureza_id)
+                      ? ` (${naturezaIdToName.get(s.natureza_id)})`
+                      : ''}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           )}
@@ -2265,12 +2299,12 @@ export default function Insumos() {
             </Select>
           )}
 
-          {/* Valor — Grupo / Marca (texto) */}
-          {(bulkField === 'grupo' || bulkField === 'marca') && (
+          {/* Valor — Marca (texto) */}
+          {bulkField === 'marca' && (
             <Input
               value={bulkTextValue}
               onChange={(e) => setBulkTextValue(e.target.value)}
-              placeholder={`Digite o ${bulkField === 'grupo' ? 'grupo' : 'marca'}...`}
+              placeholder="Digite a marca..."
               className="min-h-[44px] h-11 w-[210px] rounded-lg border-border text-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus-visible:rounded-md"
               aria-label={`Valor para ${bulkField}`}
             />
@@ -2337,6 +2371,8 @@ interface InsumoTableRowProps {
   visibleColumnDefsLength: number
   naturezaIdToName: Map<string, string>
   subNaturezaIdToName: Map<string, string>
+  /** nome da natureza → sub-naturezas ativas do cadastro (opções da célula) */
+  subNaturezasPorNatureza: Map<string, string[]>
   marcaIdToName: Map<string, string>
   filialIdToName: Map<string, string>
   filiais: Filial[]
@@ -2364,6 +2400,7 @@ const InsumoTableRow = React.memo(function InsumoTableRow({
   visibleColumnDefsLength,
   naturezaIdToName,
   subNaturezaIdToName,
+  subNaturezasPorNatureza,
   marcaIdToName,
   filialIdToName,
   filiais,
@@ -2425,16 +2462,12 @@ const InsumoTableRow = React.memo(function InsumoTableRow({
 
         {/* Grupo */}
         {visibleColumns.grupo && (
-          <td className="px-2.5 py-2.5 align-middle text-sm text-foreground">
-            <EditableTextCell
-              value={sku.grupo}
-              editing={isEditing('grupo')}
-              saving={isSaving}
-              className="text-xs"
-              onStartEdit={() => onSetEditState({ id: sku.id, field: 'grupo' })}
-              onSave={(v) => onCellSave(sku, 'grupo', v)}
-              onCancel={() => onSetEditState(null)}
-            />
+          <td
+            className="px-2.5 py-2.5 align-middle text-xs text-foreground"
+            title="Vem da conta do Plano de Contas — muda-se no Plano"
+          >
+            {/* Grupo é espelho da conta N3 do Plano (18/12/2026): só leitura, como na ficha. */}
+            {sku.grupo || <span className="text-muted-foreground">—</span>}
           </td>
         )}
 
@@ -2473,7 +2506,7 @@ const InsumoTableRow = React.memo(function InsumoTableRow({
           <td className="px-2.5 py-2.5 align-middle text-sm text-foreground">
             <EditableSelectCell
               value={subNaturezaLabel(sku, subNaturezaIdToName) || ''}
-              options={SUB_NATUREZAS}
+              options={subNaturezasPorNatureza.get(naturezaLabel(sku, naturezaIdToName)) || []}
               editing={isEditing('sub_natureza')}
               saving={isSaving}
               onStartEdit={() => onSetEditState({ id: sku.id, field: 'sub_natureza' })}
