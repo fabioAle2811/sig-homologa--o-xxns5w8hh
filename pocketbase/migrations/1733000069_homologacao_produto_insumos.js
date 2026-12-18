@@ -4,21 +4,27 @@
 // CARGA DA FICHA TECNICA (produto_insumos). Medido em 17/12 21h:
 // producao 456 linhas x homologacao 321 -> faltam 135.
 //
-// DESENHO (sem lista de ids escrita a mao — escrever 133 ids a mao ja me fez
-// inventar dois deles, e aquele arquivo foi descartado):
+// DESENHO (sem lista de ids escrita a mao):
 //  1. ids que ja existem AQUI: app.findRecordsByFilter (a migracao roda na
 //     homologacao, entao `app` JA e o local; nada de HTTP para o proprio banco).
 //  2. a producao inteira, paginada, por $http.
 //  3. candidatos = o que a producao tem e aqui nao tem.
 //  4. integridade: produto_id, item_tipo e (sku_id ou produto_componente_id)
 //     precisam existir AQUI. Ficha orfa vira linha fantasma na tela.
-//  5. o que ficou de fora e impresso no log, com o motivo.
+//  5. grava e CONFIRMA que a contagem subiu.
 //
-// PRESERVA created/updated originais. As cargas anteriores (vendas, estoque)
-// carimbaram tudo com a hora da carga; aqui nao se repete o erro.
+// A LICAO DESTA CARGA — "INSERT OR IGNORE" MENTE:
+// a 1a execucao desta versao contou 133 inseridos e a ficha ficou parada em 321.
+// O OR IGNORE pula a linha que viola QUALQUER constraint sem levantar erro, entao
+// o contador subia e o dado nao entrava. Trocado por INSERT puro: agora o erro
+// aparece e a migracao para. Ainda no fim ha uma checagem que falha se a contagem
+// nao subiu. Contar insercao sem conferir a contagem e o mesmo que nao conferir.
 //
-// HISTORICO DAS TENTATIVAS (todas abortadas pela trava, nada gravado):
-//   1a: lia a homologacao pela API usando o token da producao -> zero linhas.
+// PRESERVA created/updated originais (as cargas de vendas/estoque carimbaram tudo
+// com a hora da carga; aqui nao se repete o erro).
+//
+// TENTATIVAS ANTERIORES, todas abortadas pela trava, nada gravado:
+//   1a: lia a homologacao pela API com o token da producao -> zero linhas.
 //   2a: SELECT cru com .all() -> "Invalid variable type: must be a pointer".
 
 migrate(
@@ -53,7 +59,6 @@ migrate(
     const listaCampos = CAMPOS.split(',')
     const cab = { Authorization: token }
 
-    // ---- 1. o que ja existe aqui -------------------------------------------
     function mapaLocal(colecaoAlvo) {
       const mapa = {}
       let offset = 0
@@ -72,47 +77,39 @@ migrate(
       throw new Error('A ficha local veio vazia: abortar, nao ha o que comparar.')
     }
 
-    // ---- 2. a producao inteira ---------------------------------------------
-    function lerProducao(url, rotulo) {
-      const saida = []
-      let pagina = 1
-      for (;;) {
-        const res = $http.send({
-          url: url + '&page=' + pagina,
-          method: 'GET',
-          headers: cab,
-          timeout: 90,
-        })
-        if (res.statusCode !== 200 || !res.json) {
-          throw new Error(rotulo + ' recusou a pagina ' + pagina + ': HTTP ' + res.statusCode)
-        }
-        const itens = res.json.items || []
-        for (let i = 0; i < itens.length; i++) saida.push(itens[i])
-        if (itens.length < 500) break
-        pagina++
+    const producao = []
+    let pagina = 1
+    for (;;) {
+      const res = $http.send({
+        url:
+          BASE +
+          '/api/collections/' +
+          colecao +
+          '/records?perPage=500&fields=' +
+          encodeURIComponent(CAMPOS) +
+          '&page=' +
+          pagina,
+        method: 'GET',
+        headers: cab,
+        timeout: 90,
+      })
+      if (res.statusCode !== 200 || !res.json) {
+        throw new Error('Producao recusou a pagina ' + pagina + ': HTTP ' + res.statusCode)
       }
-      return saida
+      const itens = res.json.items || []
+      for (let i = 0; i < itens.length; i++) producao.push(itens[i])
+      if (itens.length < 500) break
+      pagina++
     }
-
-    const producao = lerProducao(
-      BASE +
-        '/api/collections/' +
-        colecao +
-        '/records?perPage=500&fields=' +
-        encodeURIComponent(CAMPOS),
-      'producao',
-    )
     if (producao.length === 0) {
       throw new Error('A producao devolveu zero linhas: abortar.')
     }
 
-    // ---- 3. candidatos ------------------------------------------------------
     const candidatos = []
     for (let i = 0; i < producao.length; i++) {
       if (!jaTem[producao[i].id]) candidatos.push(producao[i])
     }
 
-    // ---- 4. integridade -----------------------------------------------------
     const locaisProdutos = mapaLocal('produtos')
     const locaisSkus = mapaLocal('skus')
     if (Object.keys(locaisProdutos).length === 0 || Object.keys(locaisSkus).length === 0) {
@@ -143,11 +140,12 @@ migrate(
       else validos.push(c)
     }
 
-    // ---- 5. grava -----------------------------------------------------------
     const marcas = []
     for (let i = 0; i < listaCampos.length; i++) marcas.push('{:v' + i + '}')
+    // INSERT puro, NAO "OR IGNORE": o OR IGNORE pula a linha que viola qualquer
+    // constraint SEM levantar erro, entao o contador sobe e nada e gravado.
     const sql =
-      'INSERT OR IGNORE INTO ' +
+      'INSERT INTO ' +
       colecao +
       ' (' +
       listaCampos.join(', ') +
@@ -156,13 +154,13 @@ migrate(
       ')'
 
     let inseridos = 0
-    let falhas = 0
     for (let i = 0; i < validos.length; i++) {
       const dado = validos[i]
       const params = {}
       for (let c = 0; c < listaCampos.length; c++) {
         let valor = dado[listaCampos[c]]
-        if (valor === undefined || valor === '') valor = null
+        if (valor === undefined) valor = null
+        if (valor === '') valor = null
         if (valor !== null && typeof valor === 'object') valor = JSON.stringify(valor)
         params['v' + c] = valor
       }
@@ -170,11 +168,24 @@ migrate(
         app.db().newQuery(sql).bind(params).execute()
         inseridos++
       } catch (err) {
-        falhas++
-        if (falhas <= 5) console.log('[1733000069] falha em ' + dado.id + ': ' + String(err))
+        throw new Error(
+          'Falha ao gravar ' +
+            dado.id +
+            ' (item_tipo=' +
+            String(dado.item_tipo) +
+            ', produto_id=' +
+            String(dado.produto_id) +
+            ', sku_id=' +
+            String(dado.sku_id) +
+            ', componente=' +
+            String(dado.produto_componente_id) +
+            '): ' +
+            String(err),
+        )
       }
     }
 
+    const depois = Number(app.countRecords(colecao))
     console.log(
       '[1733000069] producao ' +
         producao.length +
@@ -186,13 +197,24 @@ migrate(
         validos.length +
         ' | inseridos ' +
         inseridos +
-        (falhas ? ' | falhas ' + falhas : ''),
+        ' | local depois ' +
+        depois,
     )
     for (let i = 0; i < descartados.length; i++) {
       console.log('[1733000069] FORA ' + descartados[i].id + ': ' + descartados[i].motivo)
     }
-    console.log('[1733000069] total na ficha agora: ' + Number(app.countRecords(colecao)))
 
+    if (inseridos > 0 && depois <= temLocal) {
+      throw new Error(
+        'Contei ' +
+          inseridos +
+          ' inseridos mas a ficha continua em ' +
+          depois +
+          ' (era ' +
+          temLocal +
+          '): nada entrou de verdade.',
+      )
+    }
     if (candidatos.length > 0 && validos.length === 0) {
       throw new Error(
         'Havia ' + candidatos.length + ' candidatos e nenhum passou na integridade: abortar.',
