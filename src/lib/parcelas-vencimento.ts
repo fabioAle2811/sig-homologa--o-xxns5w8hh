@@ -75,7 +75,14 @@ export function aplicarAncorasDeVencimento(params: {
     resultado[i] = limpar(atuais[i]) || null
   }
 
-  let baseIso = primeiraAncora === 0 ? cabecalhoIso : limpar(atuais[primeiraAncora])
+  // (Fábio, 17/12/2026) DEFEITO: com a parcela 1 DIGITADA (âncora 0), a base era o Vcto
+  // do cabeçalho e a data digitada voltava sozinha para ele ao sair do campo (edição de
+  // lote: 1ª parcela presa em 02/12 = Vcto). Âncora digitada vale pelo que foi digitado,
+  // em qualquer posição; o cabeçalho só é a base quando não há âncora nenhuma.
+  let baseIso =
+    indices.length === 0
+      ? cabecalhoIso
+      : limpar(atuais[primeiraAncora]) || (primeiraAncora === 0 ? cabecalhoIso : '')
   let baseIdx = primeiraAncora
 
   if (!baseIso) {
