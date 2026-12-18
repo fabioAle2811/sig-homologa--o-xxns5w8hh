@@ -1416,3 +1416,37 @@ export function vencimentosDaGradePeloVcto(
     return cascata[numero - 1] || base
   })
 }
+
+/**
+ * VALOR DIGITADO NA LINHA DA PARCELA, COM VÁRIOS ITENS (Fábio, 18/12/2026).
+ *
+ * Com mais de um item, a grade mostra UMA linha por parcela com a SOMA dos
+ * itens, mas cada item tem o seu registro naquela parcela. Antes, o valor
+ * digitado ia inteiro para o registro do 1º item e os outros mantinham a sua
+ * parte: NF 161241 (5 itens), trocar 335,72 por 335,71 fazia a parcela virar
+ * 613,34 (335,71 + 277,63 dos outros quatro).
+ *
+ * Agora o total digitado é repartido entre os registros da parcela na
+ * proporção que cada um já tinha; sem base (tudo zero), em partes iguais. Os
+ * centavos são distribuídos pelo maior resto, então a soma fecha exata no
+ * valor digitado.
+ */
+export function repartirValorDaParcela(valoresAtuais: number[], novoTotal: number): number[] {
+  const n = valoresAtuais.length
+  if (n === 0) return []
+  const alvo = Math.max(0, Math.round((Number(novoTotal) || 0) * 100))
+  if (n === 1) return [alvo / 100]
+  const bases = valoresAtuais.map((v) => Math.max(0, Number(v) || 0))
+  const somaBase = bases.reduce((a, b) => a + b, 0)
+  const pesos = somaBase > 0 ? bases.map((b) => b / somaBase) : bases.map(() => 1 / n)
+  const brutos = pesos.map((p) => p * alvo)
+  const centavos = brutos.map((b) => Math.floor(b))
+  let sobra = alvo - centavos.reduce((a, b) => a + b, 0)
+  const ordem = brutos
+    .map((b, i) => ({ i, resto: b - Math.floor(b), base: bases[i] }))
+    .sort((a, b) => b.resto - a.resto || b.base - a.base || a.i - b.i)
+  for (let k = 0; sobra > 0 && k < ordem.length; k++, sobra--) {
+    centavos[ordem[k].i] += 1
+  }
+  return centavos.map((c) => c / 100)
+}

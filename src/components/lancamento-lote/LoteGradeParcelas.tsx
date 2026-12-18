@@ -10,6 +10,7 @@ import {
   maskDateShort,
   parseCurrencyBR,
   parseDateShort,
+  repartirValorDaParcela,
 } from './utilitarios'
 import { ParcelasEditor } from '@/components/lote/ParcelasEditor'
 import { Button } from '@/components/ui/button'
@@ -91,6 +92,9 @@ export function LoteGradeParcelas({
   setParcelaValueDrafts,
   useEditorV2,
 }: LoteGradeParcelasProps) {
+  // Proporção entre os itens de cada parcela, guardada ao focar o campo de valor:
+  // apagar o campo não pode zerar a base da repartição (ver repartirValorDaParcela).
+  const basesEdicaoRef = React.useRef<Record<number, number[]>>({})
   const numParcelasInput =
     header.recorrencia === 'Mais de uma vez' ? parseInt(header.num_parcelas, 10) : 1
   const hasMultipleParcelasIndicated =
@@ -335,6 +339,32 @@ export function LoteGradeParcelas({
                       valor: grupo.valor,
                     }
                     const pct = sumParcelas > 0 ? (parcela.valor / sumParcelas) * 100 : 0
+                    // O valor digitado é o TOTAL da parcela: reparte entre os registros
+                    // dela (um por item), na proporção atual — ver repartirValorDaParcela.
+                    const aplicarTotalNaParcela = (total: number) => {
+                      const indices = grupo.indices
+                      setEditableParcelas((prev) => {
+                        const next = [...prev]
+                        const partes = repartirValorDaParcela(
+                          basesEdicaoRef.current[idx] ?? indices.map((i) => next[i]?.valor || 0),
+                          total,
+                        )
+                        indices.forEach((i, k) => {
+                          if (next[i]) next[i] = { ...next[i], valor: partes[k], edited: true }
+                        })
+                        return next
+                      })
+                      setManuallyEditedParcelas((prev) => {
+                        const next = new Set(prev)
+                        indices.forEach((i) => next.add(i))
+                        return next
+                      })
+                      setManuallyValuedParcelas((prev) => {
+                        const next = new Set(prev)
+                        indices.forEach((i) => next.add(i))
+                        return next
+                      })
+                    }
                     const draftVencKey = `${idx}-vencimento`
                     const draftCompKey = `${idx}-competencia`
                     const displayVenc =
@@ -540,6 +570,9 @@ export function LoteGradeParcelas({
                               return ''
                             })()}
                             onFocus={() => {
+                              basesEdicaoRef.current[idx] = grupo.indices.map(
+                                (i) => editableParcelas[i]?.valor || 0,
+                              )
                               if (parcelaValueDrafts[idx] === undefined) {
                                 const initial =
                                   parcela.valor !== undefined && parcela.valor !== null
@@ -558,27 +591,7 @@ export function LoteGradeParcelas({
                                   ...prev,
                                   [idx]: '',
                                 }))
-                                setEditableParcelas((prev) => {
-                                  const next = [...prev]
-                                  if (next[idx]) {
-                                    next[idx] = {
-                                      ...next[idx],
-                                      valor: 0,
-                                      edited: true,
-                                    }
-                                  }
-                                  return next
-                                })
-                                setManuallyEditedParcelas((prev) => {
-                                  const next = new Set(prev)
-                                  next.add(idx)
-                                  return next
-                                })
-                                setManuallyValuedParcelas((prev) => {
-                                  const next = new Set(prev)
-                                  next.add(idx)
-                                  return next
-                                })
+                                aplicarTotalNaParcela(0)
                                 return
                               }
 
@@ -591,29 +604,10 @@ export function LoteGradeParcelas({
                                 ...prev,
                                 [idx]: masked,
                               }))
-                              setEditableParcelas((prev) => {
-                                const next = [...prev]
-                                if (next[idx]) {
-                                  next[idx] = {
-                                    ...next[idx],
-                                    valor: parsed,
-                                    edited: true,
-                                  }
-                                }
-                                return next
-                              })
-                              setManuallyEditedParcelas((prev) => {
-                                const next = new Set(prev)
-                                next.add(idx)
-                                return next
-                              })
-                              setManuallyValuedParcelas((prev) => {
-                                const next = new Set(prev)
-                                next.add(idx)
-                                return next
-                              })
+                              aplicarTotalNaParcela(parsed)
                             }}
                             onBlur={() => {
+                              delete basesEdicaoRef.current[idx]
                               setParcelaValueDrafts((prev) => {
                                 const next = { ...prev }
                                 delete next[idx]
