@@ -57,9 +57,7 @@ export interface UseCarregarLoteParams {
   fullyLoadedIdRef: React.RefObject<string>
   importedEnvelopeRef: React.RefObject<NFeImportResult>
   inFlightIdRef: React.RefObject<string>
-  loadOptions: (optionsConfig?: {
-    forcePlanoContasRefresh?: boolean
-  }) => Promise<{
+  loadOptions: (optionsConfig?: { forcePlanoContasRefresh?: boolean }) => Promise<{
     filiais: { id: string; nome: string; conta_padrao?: string; cor_identificacao?: string }[]
   }>
   loteNaturezaMistaRef: React.RefObject<boolean>
