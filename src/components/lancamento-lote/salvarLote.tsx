@@ -623,10 +623,36 @@ export function montarSalvarLote({
           header.natureza === 'Credito' ? 'Credito' : 'Debito'
         const mappedTipo: TipoLancamento = savedNatureza
 
+        // OCORRÊNCIA PAGA OU CONCILIADA NÃO SE REENVIA (Fábio, 19/12/2026) — mesma regra do
+        // lote (gravação atômica). Antes, salvar a série regravava TODAS as ocorrências com o
+        // cabeçalho: forma, conta de pagamento, favorecido, filial e até `conciliado` (vindo
+        // da ocorrência clicada) — conciliava as futuras ou desconciliava as pagas.
+        // Quem decide o que está pago é o banco, agora, não o estado da abertura.
+        const idsDaSerie = lines
+          .map((l) => seriesLineIdsMapRef.current.get(l.id))
+          .filter((id): id is string => Boolean(id))
+        const travadasSerie = new Set<string>()
+        if (idsDaSerie.length > 0) {
+          const filtroSerie = idsDaSerie.map((id) => `id = "${id.replace(/"/g, '')}"`).join(' || ')
+          const atuaisSerie = await pb.collection('lancamentos').getFullList({
+            filter: filtroSerie,
+            fields: 'id,liquidado,conciliado',
+            requestKey: null,
+          })
+          for (const r of atuaisSerie) {
+            if (r.liquidado === true || r.conciliado === true) travadasSerie.add(String(r.id))
+          }
+        }
+        let mantidasSerie = 0
+
         for (const line of lines) {
           const targetRecordId = seriesLineIdsMapRef.current.get(line.id)
           if (!targetRecordId) {
             console.warn('[LancamentoLote] Registro da série não encontrado para a linha:', line.id)
+            continue
+          }
+          if (travadasSerie.has(targetRecordId)) {
+            mantidasSerie++
             continue
           }
 
@@ -703,6 +729,8 @@ export function montarSalvarLote({
             destino: normalizedFilial,
             tipo_mov: line.tipo_mov.trim() ? line.tipo_mov.trim() : 'Nao Gera XML',
             aponta_folha: line.aponta_folha === true,
+            // Só chega aqui ocorrência livre; o cabeçalho vem marcado só se todas estavam
+            // conciliadas (19/12/2026), então desmarcado não altera nada.
             conciliado: header.conciliado,
             nf_assinada: header.nf_assinada,
             conferente_id:
@@ -730,7 +758,10 @@ export function montarSalvarLote({
 
         toast({
           title: 'Série atualizada',
-          description: 'Série atualizada com sucesso',
+          description:
+            mantidasSerie > 0
+              ? `Série atualizada. ${mantidasSerie} ${mantidasSerie === 1 ? 'ocorrência paga ou conciliada foi mantida' : 'ocorrências pagas ou conciliadas foram mantidas'} sem alteração.`
+              : 'Série atualizada com sucesso',
         })
 
         onClose()

@@ -615,8 +615,17 @@ export function useCarregarLote({
               })
           }
 
-          const liquidadoDetected = records.some((r) => Boolean(r.liquidado))
-          setIsLiquidado(liquidadoDetected)
+          // TRAVA POR OCORRÊNCIA NA SÉRIE (Fábio, 19/12/2026). Antes, uma ocorrência paga
+          // travava a série inteira. Agora cada ocorrência paga ou conciliada trava só a si
+          // mesma (`parcelaLiquidada` na linha; o salvar não a reenvia). A série inteira só
+          // trava quando todas as ocorrências carregadas estão pagas ou conciliadas.
+          const ocorrenciaTravada = (r: { liquidado?: unknown; conciliado?: unknown }) =>
+            Boolean(r.liquidado) || Boolean(r.conciliado)
+          setIsLiquidado(
+            records.length > 0 &&
+              records.every(ocorrenciaTravada) &&
+              records.some((r) => Boolean(r.liquidado)),
+          )
 
           const validVencimentos = records
             .map((r) => (r.vencimento ? String(r.vencimento).slice(0, 10).trim() : ''))
@@ -635,7 +644,9 @@ export function useCarregarLote({
             tipo: resolvedTipo,
             conta_pagamento: cpId,
             recorrencia: 'Sempre',
-            conciliado: Boolean(first.conciliado),
+            // Na série, o cabeçalho reflete o conjunto, não a ocorrência clicada (19/12/2026):
+            // marcado só se todas estiverem conciliadas. Marcar à mão concilia as livres.
+            conciliado: records.length > 0 && records.every((r) => Boolean(r.conciliado)),
             nf_assinada: Boolean(first.nf_assinada),
             conferente_id: confId,
             codigo_barras: extractedBarcode,
@@ -703,6 +714,8 @@ export function useCarregarLote({
               ativo: rec.ativo !== false,
               origem_importacao: rec.origem_importacao as string | undefined,
               aguardando_aprovacao: rec.aguardando_aprovacao === true,
+              // Ocorrência paga ou conciliada: trava só esta linha (19/12/2026).
+              parcelaLiquidada: Boolean(rec.liquidado) || Boolean(rec.conciliado),
             }
           })
 
