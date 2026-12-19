@@ -12,6 +12,7 @@ import {
   isDraftRecord,
   isoToBRDate,
   parseWeightBR,
+  montarTabelaItensParcelas,
 } from './utilitarios'
 import { ToastAction } from '@/components/ui/toast'
 import { toast } from '@/hooks/use-toast'
@@ -868,6 +869,34 @@ export function montarSalvarLote({
 
       const payloadsToCreate: LancamentoCreate[] = []
 
+      // PARCELAS DO LOTE COM VÁRIOS ITENS (Fábio, 18/12/2026): a parte de cada item
+      // em cada parcela sai de UMA tabela que fecha nas duas somas — total do item
+      // e total da parcela (boleto). Antes, arredondar item a item desfazia o valor
+      // digitado (NF 161241: 335,71 x 3 gravava 335,72 / 335,72 / 335,69).
+      const parcelasDoGridPorNumero = (() => {
+        const porNumero = new Map<number, number>()
+        editableParcelas.forEach((p) => {
+          const n = Number(p.numero)
+          if (!n) return
+          porNumero.set(
+            n,
+            Math.round(((porNumero.get(n) || 0) + (Number(p.valor) || 0)) * 100) / 100,
+          )
+        })
+        return Array.from(porNumero.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([numero, valor]) => ({ numero, valor }))
+      })()
+      const tabelaItensParcelas =
+        lines.length > 1 &&
+        header.recorrencia === 'Mais de uma vez' &&
+        parcelasDoGridPorNumero.length > 0
+          ? montarTabelaItensParcelas(
+              lines.map((l) => l.valor_total_num || 0),
+              parcelasDoGridPorNumero.map((g) => g.valor),
+            )
+          : null
+
       for (const line of lines) {
         // Histórico é texto livre: nunca auto-preencher com o nome do item nem fallback automático
         const desc = line.descricao.trim()
@@ -1149,7 +1178,18 @@ export function montarSalvarLote({
                   : null
               const ehUltimaDoItem = idx === computedParcelas.length - 1
               let valorDoItem: number
-              if (!proporcaoDoGrid || somaDoGridNoLote <= 0 || lineTotalNum <= 0) {
+              const linhaDaTabela = tabelaItensParcelas?.[lines.indexOf(line)]
+              const colunaDaTabela = parcelasDoGridPorNumero.findIndex(
+                (g) => g.numero === Number(parcela.parcela_atual),
+              )
+              if (
+                proporcaoDoGrid &&
+                linhaDaTabela &&
+                colunaDaTabela >= 0 &&
+                parcelasDoGridPorNumero.length === computedParcelas.length
+              ) {
+                valorDoItem = linhaDaTabela[colunaDaTabela]
+              } else if (!proporcaoDoGrid || somaDoGridNoLote <= 0 || lineTotalNum <= 0) {
                 valorDoItem = parcela.valor
               } else if (ehUltimaDoItem) {
                 // O resíduo fecha o item ao centavo, do jeito que está gravado hoje.

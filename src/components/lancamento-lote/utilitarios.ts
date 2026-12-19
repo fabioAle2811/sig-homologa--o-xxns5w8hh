@@ -1450,3 +1450,119 @@ export function repartirValorDaParcela(valoresAtuais: number[], novoTotal: numbe
   }
   return centavos.map((c) => c / 100)
 }
+
+/**
+ * PARCELAS DO LOTE COM VÁRIOS ITENS: TABELA QUE FECHA NAS DUAS SOMAS (Fábio, 18/12/2026).
+ *
+ * O salvar repartia cada item pelas parcelas e arredondava item a item; a sobra
+ * ficava na última parcela de cada item. As linhas (itens) fechavam, mas as
+ * colunas (parcelas) não: NF 161241, parcelas digitadas 335,71 x 3 gravavam
+ * 335,72 / 335,72 / 335,69 — cinco arredondamentos para cima somados.
+ *
+ * Aqui a tabela item x parcela é montada em centavos: cada célula é a parte
+ * proporcional arredondada para baixo, e os centavos que faltam são dados às
+ * células de maior resto, respeitando ao mesmo tempo o que falta em cada linha
+ * e em cada coluna (busca de caminho aumentante quando a escolha gulosa trava).
+ * Resultado: cada linha soma o total do item, cada coluna soma o total da
+ * parcela, e nenhuma célula fica a mais de 1 centavo da proporção exata.
+ *
+ * Se a soma das parcelas difere da soma dos itens (tolerância da trava de 100%),
+ * a diferença vai para a última parcela — os itens mandam. Devolve null quando
+ * não há base (soma das parcelas zero).
+ */
+export function montarTabelaItensParcelas(
+  totaisItens: number[],
+  totaisParcelas: number[],
+): number[][] | null {
+  const linhas = totaisItens.map((v) => Math.max(0, Math.round((Number(v) || 0) * 100)))
+  const colunas = totaisParcelas.map((v) => Math.max(0, Math.round((Number(v) || 0) * 100)))
+  const nL = linhas.length
+  const nC = colunas.length
+  if (nL === 0 || nC === 0) return null
+  const somaL = linhas.reduce((a, b) => a + b, 0)
+  let somaC = colunas.reduce((a, b) => a + b, 0)
+  if (somaC <= 0) return null
+  // Os itens mandam: a diferença (centavos da tolerância) vai para a última parcela.
+  if (somaC !== somaL) {
+    colunas[nC - 1] = Math.max(0, colunas[nC - 1] + (somaL - somaC))
+    somaC = colunas.reduce((a, b) => a + b, 0)
+    if (somaC !== somaL || somaC <= 0) return null
+  }
+  const tabela: number[][] = []
+  const extra: boolean[][] = []
+  const restos: { i: number; j: number; r: number }[] = []
+  const faltaL = [...linhas]
+  const faltaC = [...colunas]
+  for (let i = 0; i < nL; i++) {
+    tabela.push([])
+    extra.push([])
+    for (let j = 0; j < nC; j++) {
+      const bruto = (linhas[i] * colunas[j]) / somaC
+      const piso = Math.floor(bruto + 1e-9)
+      tabela[i].push(piso)
+      extra[i].push(false)
+      faltaL[i] -= piso
+      faltaC[j] -= piso
+      const r = bruto - piso
+      if (r > 1e-9) restos.push({ i, j, r })
+    }
+  }
+  restos.sort((a, b) => b.r - a.r || a.i - b.i || a.j - b.j)
+  for (const { i, j } of restos) {
+    if (faltaL[i] > 0 && faltaC[j] > 0) {
+      tabela[i][j] += 1
+      extra[i][j] = true
+      faltaL[i] -= 1
+      faltaC[j] -= 1
+    }
+  }
+  // Se a gulosa travou, caminho aumentante: linha com falta -> ... -> coluna com falta,
+  // alternando célula livre (ganha 1) e célula já acrescida (devolve 1).
+  const podeReceber = (i: number, j: number) => {
+    const bruto = (linhas[i] * colunas[j]) / somaC
+    return !extra[i][j] && bruto - Math.floor(bruto + 1e-9) > 1e-9
+  }
+  let guarda = nL * nC + 5
+  while (faltaL.some((f) => f > 0) && guarda-- > 0) {
+    const origem = faltaL.findIndex((f) => f > 0)
+    const vindoDaColuna: (number | null)[] = Array(nC).fill(null)
+    const vindoDaLinha: (number | null)[] = Array(nL).fill(null)
+    const fila: number[] = [origem]
+    const visitadaL = new Set<number>([origem])
+    let destino = -1
+    while (fila.length && destino < 0) {
+      const i = fila.shift() as number
+      for (let j = 0; j < nC && destino < 0; j++) {
+        if (vindoDaColuna[j] !== null || !podeReceber(i, j)) continue
+        vindoDaColuna[j] = i
+        if (faltaC[j] > 0) {
+          destino = j
+          break
+        }
+        for (let k = 0; k < nL; k++) {
+          if (!visitadaL.has(k) && extra[k][j]) {
+            visitadaL.add(k)
+            vindoDaLinha[k] = j
+            fila.push(k)
+          }
+        }
+      }
+    }
+    if (destino < 0) return null
+    let j = destino
+    for (;;) {
+      const i = vindoDaColuna[j] as number
+      tabela[i][j] += 1
+      extra[i][j] = true
+      if (i === origem) break
+      const jAnterior = vindoDaLinha[i] as number
+      tabela[i][jAnterior] -= 1
+      extra[i][jAnterior] = false
+      j = jAnterior
+    }
+    faltaL[origem] -= 1
+    faltaC[destino] -= 1
+  }
+  if (faltaL.some((f) => f !== 0) || faltaC.some((f) => f !== 0)) return null
+  return tabela.map((linha) => linha.map((c) => c / 100))
+}

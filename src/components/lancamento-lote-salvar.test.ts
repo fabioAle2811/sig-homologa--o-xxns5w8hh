@@ -278,6 +278,60 @@ describe('salvar do lote — retrato do que vai ao banco', () => {
     expect(await salvar(p)).toMatchSnapshot()
   })
 
+  it('NF 161241: 5 itens, parcelas digitadas 335,71 x 3 — cada parcela grava 335,71', async () => {
+    const itens: [string, number][] = [
+      ['CASAS DEL TOQUI', 174.26],
+      ['CAVA NEGRA', 190.04],
+      ['CHAC CHAC', 213.11],
+      ['ALECRIM', 350.64],
+      ['SCHOLA', 79.08],
+    ]
+    const p = params({
+      batchTotal: 1007.13,
+      header: cabecalho({
+        recorrencia: 'Mais de uma vez',
+        num_parcelas: '3',
+        primeiro_vencimento: '2026-12-03',
+        intervalo_dias: '30',
+      }),
+      lines: itens.map(([d, v], i) => ({ ...linha(`conta-${i}`, v, d), id: `linha-${i}` })),
+      editableParcelas: [
+        { numero: 1, vencimento: '2026-12-03', data_competencia: '2026-11-03', valor: 335.71 },
+        { numero: 2, vencimento: '2026-12-18', data_competencia: '2026-11-03', valor: 335.71 },
+        { numero: 3, vencimento: '2027-01-04', data_competencia: '2026-11-03', valor: 335.71 },
+      ],
+      planoContasOptions: itens.map((_, i) => ({
+        value: `conta-${i}`,
+        label: `30111${i} - Vinho`,
+      })),
+    })
+    const r = await salvar(p)
+    const criados = r.chamadas.filter((c: { op: string }) => c.op === 'batch.create')
+    expect(criados).toHaveLength(15)
+    const porParcela = new Map<number, number>()
+    const porItem = new Map<string, number>()
+    for (const c of criados) {
+      const d = c.dados as {
+        parcela_atual: number
+        valor: number
+        descricao: string
+        vencimento: string
+      }
+      porParcela.set(
+        d.parcela_atual,
+        Math.round(((porParcela.get(d.parcela_atual) || 0) + d.valor) * 100) / 100,
+      )
+      porItem.set(d.descricao, Math.round(((porItem.get(d.descricao) || 0) + d.valor) * 100) / 100)
+    }
+    expect([...porParcela.entries()].sort()).toEqual([
+      [1, 335.71],
+      [2, 335.71],
+      [3, 335.71],
+    ])
+    itens.forEach(([d, v]) => expect(porItem.get(d)).toBe(v))
+    expect(r).toMatchSnapshot()
+  })
+
   it('edição de um registro não pago (troca o valor)', async () => {
     const reg = 'reg-existente-1'
     const l = {
