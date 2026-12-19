@@ -332,6 +332,47 @@ describe('salvar do lote — retrato do que vai ao banco', () => {
     expect(r).toMatchSnapshot()
   })
 
+  it('duplicação com a grade preenchida grava o mesmo que com a grade vazia', async () => {
+    const base = {
+      isCreationFlow: false,
+      duplicateLoteId: 'lote-origem',
+      header: cabecalho({
+        recorrencia: 'Mais de uma vez',
+        num_parcelas: '3',
+        primeiro_vencimento: '2027-01-10',
+        intervalo_dias: '30',
+      }),
+      lines: [linha(CONTA_1, 300, 'FARINHA')],
+    }
+    const semGrade = await salvar(params(base))
+    chamadas.length = 0
+    toasts.length = 0
+    seqId = 0
+    let n = 0
+    vi.mocked(crypto.randomUUID).mockImplementation(
+      () =>
+        `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` as `${string}-${string}-${string}-${string}-${string}`,
+    )
+    const comGrade = await salvar(
+      params({
+        ...base,
+        batchTotal: 300,
+        editableParcelas: [
+          { numero: 1, vencimento: '2027-01-10', data_competencia: '2026-12-18', valor: 100 },
+          { numero: 2, vencimento: '2027-02-10', data_competencia: '2026-12-18', valor: 100 },
+          { numero: 3, vencimento: '2027-03-10', data_competencia: '2026-12-18', valor: 100 },
+        ],
+      }),
+    )
+    const resumo = (r: { chamadas: { dados?: unknown }[] }) =>
+      r.chamadas.map((c) => {
+        const d = c.dados as { valor: number; vencimento: string; parcela_atual: number }
+        return [d.parcela_atual, d.valor, d.vencimento]
+      })
+    expect(resumo(comGrade)).toEqual(resumo(semGrade))
+    expect(resumo(comGrade)).toHaveLength(3)
+  })
+
   it('edição de um registro não pago (troca o valor)', async () => {
     const reg = 'reg-existente-1'
     const l = {

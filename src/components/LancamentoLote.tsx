@@ -190,6 +190,73 @@ import {
 } from './lancamento-lote/utilitarios'
 import { SimpleCombobox } from './lancamento-lote/SimpleCombobox'
 
+// NF "JÁ IMPORTADA" NA IMPORTAÇÃO DE XML/PDF (Fábio, 18/12/2026).
+// Antes: a busca pela chave de acesso contava também lançamentos INATIVOS (estornados,
+// limpeza de teste) e, ao achar, mostrava um aviso discreto que sumia sozinho — a tela
+// voltava vazia e parecia que nada tinha acontecido (teste da 3c-3, NF 30447). A
+// checagem do salvar (findPossibleDuplicates) já ignorava inativos; agora as duas
+// seguem a mesma regra, e o aviso fica na tela, dizendo qual lançamento já existe.
+async function buscarLancamentoAtivoDaChave(chave: string): Promise<{
+  documento?: string
+  valor?: number
+  vencimento?: string
+  registros?: number
+} | null> {
+  if (!chave) return null
+  try {
+    // Uma NF vira vários registros (item x parcela): o total que o operador reconhece
+    // é a SOMA de todos os ativos da chave, não o valor do primeiro (teste 18/12:
+    // NF 867520 mostrava R$ 8,19 de um item em vez de R$ 642,27 da nota).
+    const res = await pb.collection('lancamentos').getList(1, 500, {
+      filter: `chave_acesso = "${chave.replace(/"/g, '\\"')}" && ativo = true`,
+      fields: 'documento,valor,vencimento',
+      sort: 'vencimento',
+      requestKey: null,
+    })
+    if (!res.items.length) return null
+    const regs = res.items as unknown as {
+      documento?: string
+      valor?: number
+      vencimento?: string
+    }[]
+    const total = Math.round(regs.reduce((a, r) => a + (Number(r.valor) || 0), 0) * 100) / 100
+    return {
+      documento: regs[0].documento,
+      valor: total,
+      vencimento: regs[0].vencimento,
+      registros: res.totalItems,
+    }
+  } catch (_) {
+    // Checagem é auxiliar: se falhar, não bloqueia a importação.
+    return null
+  }
+}
+
+function avisarNfJaLancada(
+  reg: { documento?: string; valor?: number; vencimento?: string; registros?: number },
+  importarMesmoAssim: () => void,
+) {
+  const venc = reg.vencimento
+    ? String(reg.vencimento).slice(0, 10).split('-').reverse().join('/')
+    : ''
+  const partes = [
+    reg.documento ? `NF ${reg.documento}` : '',
+    typeof reg.valor === 'number' ? `total ${formatCurrencyBR(reg.valor)}` : '',
+    venc ? `1º vencimento ${venc}` : '',
+  ].filter(Boolean)
+  toast({
+    variant: 'destructive',
+    duration: 60000,
+    title: 'Esta NF-e já está lançada',
+    description: `Já existe lançamento ativo com esta chave de acesso${partes.length ? ` (${partes.join(' · ')})` : ''}. Nada foi preenchido.`,
+    action: (
+      <ToastAction altText="Importar mesmo assim" onClick={importarMesmoAssim}>
+        Importar mesmo assim
+      </ToastAction>
+    ),
+  })
+}
+
 export function LancamentoLote({
   open,
   onClose,
@@ -2536,34 +2603,10 @@ export function LancamentoLote({
           throw new Error('Retorno inválido')
         }
 
-        // Verificar se chave_acesso já existe em lancamentos
-        let jaExiste = false
-        try {
-          const checkRes = await pb.collection('lancamentos').getList(1, 1, {
-            filter: `chave_acesso = "${parsed.chave_acesso.replace(/"/g, '\\"')}"`,
-            requestKey: null,
-          })
-          jaExiste = checkRes.totalItems > 0
-        } catch (_) {
-          // Silencioso se der erro na checagem
-        }
-
-        if (jaExiste) {
-          toast({
-            variant: 'default',
-            title: 'NF-e já importada',
-            description: 'Esta NF-e já foi importada anteriormente',
-            action: (
-              <ToastAction
-                altText="Importar mesmo assim"
-                onClick={() => {
-                  applyXmlData(parsed)
-                }}
-              >
-                Importar mesmo assim
-              </ToastAction>
-            ),
-          })
+        // NF já lançada? Só conta lançamento ATIVO (ver buscarLancamentoAtivoDaChave).
+        const jaLancada = await buscarLancamentoAtivoDaChave(parsed.chave_acesso)
+        if (jaLancada) {
+          avisarNfJaLancada(jaLancada, () => applyXmlData(parsed))
           return
         }
 
@@ -2690,35 +2733,11 @@ export function LancamentoLote({
           return
         }
 
-        // Verificar duplicidade se houver chave_acesso
+        // NF já lançada? Só conta lançamento ATIVO (ver buscarLancamentoAtivoDaChave).
         if (parsed.chave_acesso) {
-          let jaExiste = false
-          try {
-            const checkRes = await pb.collection('lancamentos').getList(1, 1, {
-              filter: `chave_acesso = "${parsed.chave_acesso.replace(/"/g, '\\"')}"`,
-              requestKey: null,
-            })
-            jaExiste = checkRes.totalItems > 0
-          } catch (_) {
-            // Silencioso se der erro na checagem
-          }
-
-          if (jaExiste) {
-            toast({
-              variant: 'default',
-              title: 'NF-e já importada',
-              description: 'Esta NF-e já foi importada anteriormente',
-              action: (
-                <ToastAction
-                  altText="Importar mesmo assim"
-                  onClick={() => {
-                    applyXmlData(parsed!)
-                  }}
-                >
-                  Importar mesmo assim
-                </ToastAction>
-              ),
-            })
+          const jaLancada = await buscarLancamentoAtivoDaChave(parsed.chave_acesso)
+          if (jaLancada) {
+            avisarNfJaLancada(jaLancada, () => applyXmlData(parsed!))
             return
           }
         }
@@ -3860,6 +3879,12 @@ export function LancamentoLote({
 
   // Creation flow flag: true when not editing an existing lote, not duplicating, and not editing a series
   const isCreationFlow = !editLoteId && !duplicateLoteId && !editSeriesId
+  // DUPLICAR MONTA COMO CRIAÇÃO NA TELA (Fábio, 18/12/2026). Duplicar não é edição: não
+  // há registros a preservar. Tratada como edição, a grade de parcelas abria vazia
+  // ("PARCELAS (0)") e as validações do cabeçalho eram puladas, deixando o Salvar livre
+  // sem checar nada. Vale só para a TELA (grade, validações, trava do Salvar); a
+  // gravação da duplicação segue como era (já gravava certo — teste do dono, 42 registros).
+  const montaComoCriacao = isCreationFlow || Boolean(duplicateLoteId)
 
   // Live validations memo for creation flow panel
   const panelValidations = useMemo<{
@@ -3867,7 +3892,7 @@ export function LancamentoLote({
     errors: string[]
     avisos: string[]
   }>(() => {
-    if (!isCreationFlow) return { isValid: true, errors: [], avisos: [] }
+    if (!montaComoCriacao) return { isValid: true, errors: [], avisos: [] }
     try {
       const errs: string[] = []
       const avisos: string[] = []
@@ -3963,7 +3988,7 @@ export function LancamentoLote({
       return { isValid: true, errors: [], avisos: [] }
     }
   }, [
-    isCreationFlow,
+    montaComoCriacao,
     isVendasLote,
     lines,
     header.favorecido,
@@ -4110,7 +4135,7 @@ export function LancamentoLote({
 
       setEditableParcelas((prev) => {
         let baseList: typeof prev
-        if (!isCreationFlow) {
+        if (!montaComoCriacao) {
           if (prev.length === 0) return prev
 
           // 13/11/2026 — BUG: em EDIÇÃO a quantidade de parcelas não mudava.
@@ -4265,6 +4290,7 @@ export function LancamentoLote({
     header.vencimento_lote,
     rawContasPagamento,
     manuallyVctoParcelas,
+    montaComoCriacao,
     isCreationFlow,
   ])
 
@@ -5610,7 +5636,7 @@ export function LancamentoLote({
               loadingEditData ||
               isSeriesEmpty ||
               filiaisOptions.length === 0 ||
-              (isCreationFlow && !panelValidations.isValid) ||
+              (montaComoCriacao && !panelValidations.isValid) ||
               Boolean(
                 contaPagamentoMismatch &&
                 String(header.tipo || '')

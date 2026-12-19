@@ -334,7 +334,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
         jobRecord.set('status', 'error')
         jobRecord.set(
           'erro',
-          'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.',
+          'Importação de PDF indisponível: o serviço de leitura não está configurado. Avise o administrador.',
         )
         $app.save(jobRecord)
       } catch (_) {}
@@ -1097,9 +1097,10 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
         fetchErrMsg.includes('deadline exceeded') ||
         fetchErrMsg.includes('timeout') ||
         fetchErrMsg.includes('connection')
-      const msgErro = isTimeoutOrConn
-        ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-        : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+      // Falha de conexão é do serviço, nunca do arquivo (Fábio, 18/12/2026).
+      void isTimeoutOrConn
+      const msgErro =
+        'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
       try {
         jobRecord.set('status', 'error')
         jobRecord.set('erro', msgErro)
@@ -1126,9 +1127,10 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
           retryErrMsg.includes('deadline exceeded') ||
           retryErrMsg.includes('timeout') ||
           retryErrMsg.includes('connection')
-        const msgErro = isTimeoutOrConn
-          ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-          : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+        // Falha de conexão é do serviço, nunca do arquivo (Fábio, 18/12/2026).
+        void isTimeoutOrConn
+        const msgErro =
+          'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
         try {
           jobRecord.set('status', 'error')
           jobRecord.set('erro', msgErro)
@@ -1157,9 +1159,11 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
         errTextLower.includes('deadline exceeded') ||
         errTextLower.includes('timeout')
       const msgErro =
-        isQuotaOrLimit || isServiceUnavailable
-          ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-          : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+        geminiStatus === 401 || geminiStatus === 403
+          ? 'Importação de PDF indisponível: o serviço de leitura não está configurado. Avise o administrador.'
+          : isQuotaOrLimit || isServiceUnavailable
+            ? 'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
+            : 'Não foi possível ler o PDF. Verifique se o arquivo é uma DANFE válida.'
       try {
         jobRecord.set('status', 'error')
         jobRecord.set('erro', msgErro)
@@ -1183,7 +1187,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
       console.error('[nfe-pdf-import] Erro ao parsear JSON da resposta do Gemini:', parseResErr)
       try {
         jobRecord.set('status', 'error')
-        jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+        jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
         $app.save(jobRecord)
       } catch (_) {}
       return
@@ -1203,7 +1207,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
       console.error('[nfe-pdf-import] Resposta do Gemini sem texto valido')
       try {
         jobRecord.set('status', 'error')
-        jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+        jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
         $app.save(jobRecord)
       } catch (_) {}
       return
@@ -1233,7 +1237,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
           )
           try {
             jobRecord.set('status', 'error')
-            jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+            jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
             $app.save(jobRecord)
           } catch (__) {}
           return
@@ -1242,7 +1246,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
         console.error('[nfe-pdf-import] Nao encontrou chaves JSON:', jsonErr, 'texto:', rawText)
         try {
           jobRecord.set('status', 'error')
-          jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+          jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
           $app.save(jobRecord)
         } catch (__) {}
         return
@@ -1253,7 +1257,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
       console.error('[nfe-pdf-import] Objeto extraido do Gemini ausente ou invalido:', extracted)
       try {
         jobRecord.set('status', 'error')
-        jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+        jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
         $app.save(jobRecord)
       } catch (_) {}
       return
@@ -1268,7 +1272,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
         jobRecord.set('status', 'error')
         jobRecord.set(
           'erro',
-          'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.',
+          'Documento não reconhecido. Envie em PDF legível uma DANFE, boleto ou guia (DAS, DARF, FGTS).',
         )
         $app.save(jobRecord)
       } catch (_) {}
@@ -2074,7 +2078,7 @@ cronAdd('pdf_import_worker', '* * * * *', async () => {
 // 2. Endpoint HTTP síncrono que valida e enfileira o job, respondendo imediatamente com o jobId
 routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
   if (!e.auth) {
-    return e.json(401, { message: 'Nao autorizado' })
+    return e.json(401, { message: 'Não autorizado' })
   }
 
   try {
@@ -2094,7 +2098,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
 
     const fullPayload = body.pdfBase64.trim()
     if (fullPayload.length === 0) {
-      return e.json(400, { message: 'Nao foi possivel ler o arquivo. Use PDF, PNG ou JPG.' })
+      return e.json(400, { message: 'Não foi possível ler o arquivo. Use PDF, PNG ou JPG.' })
     }
 
     // Validar MIME type permitido (application/pdf, image/png, image/jpeg)
@@ -2118,7 +2122,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
 
     const allowedMimes = ['application/pdf', 'image/png', 'image/jpeg']
     if (!detectedMime || !allowedMimes.includes(detectedMime)) {
-      return e.json(400, { message: 'Nao foi possivel ler o arquivo. Use PDF, PNG ou JPG.' })
+      return e.json(400, { message: 'Não foi possível ler o arquivo. Use PDF, PNG ou JPG.' })
     }
 
     let rawBase64 = fullPayload
@@ -2128,7 +2132,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
     }
 
     if (rawBase64.length === 0) {
-      return e.json(400, { message: 'Nao foi possivel ler o arquivo. Use PDF, PNG ou JPG.' })
+      return e.json(400, { message: 'Não foi possível ler o arquivo. Use PDF, PNG ou JPG.' })
     }
 
     const MAX_BASE64_LENGTH = 6000000
@@ -2158,7 +2162,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
   } catch (err) {
     console.error('[nfe-pdf-import] Erro ao enfileirar job:', err)
     return e.json(500, {
-      message: 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.',
+      message: 'Não foi possível iniciar a leitura do PDF. Tente novamente.',
     })
   }
 })
@@ -2166,7 +2170,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf', async (e) => {
 // 3. Endpoint de trigger para processar um job pendente sob demanda (chamado pelo front caso deseje acelerar)
 routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
   if (!e.auth) {
-    return e.json(401, { message: 'Nao autorizado' })
+    return e.json(401, { message: 'Não autorizado' })
   }
 
   let targetJobId = ''
@@ -2474,7 +2478,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
       jobRecord.set('status', 'error')
       jobRecord.set(
         'erro',
-        'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.',
+        'Importação de PDF indisponível: o serviço de leitura não está configurado. Avise o administrador.',
       )
       $app.save(jobRecord)
     } catch (_) {}
@@ -3235,9 +3239,10 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
       fetchErrMsg.includes('deadline exceeded') ||
       fetchErrMsg.includes('timeout') ||
       fetchErrMsg.includes('connection')
-    const msgErro = isTimeoutOrConn
-      ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-      : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+    // Falha de conexão é do serviço, nunca do arquivo (Fábio, 18/12/2026).
+    void isTimeoutOrConn
+    const msgErro =
+      'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
     try {
       jobRecord.set('status', 'error')
       jobRecord.set('erro', msgErro)
@@ -3264,9 +3269,10 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
         retryErrMsg.includes('deadline exceeded') ||
         retryErrMsg.includes('timeout') ||
         retryErrMsg.includes('connection')
-      const msgErro = isTimeoutOrConn
-        ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-        : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+      // Falha de conexão é do serviço, nunca do arquivo (Fábio, 18/12/2026).
+      void isTimeoutOrConn
+      const msgErro =
+        'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
       try {
         jobRecord.set('status', 'error')
         jobRecord.set('erro', msgErro)
@@ -3295,9 +3301,11 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
       errTextLower.includes('deadline exceeded') ||
       errTextLower.includes('timeout')
     const msgErro =
-      isQuotaOrLimit || isServiceUnavailable
-        ? 'Servico de leitura de documentos temporariamente indisponivel. Tente novamente em alguns instantes.'
-        : 'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.'
+      geminiStatus === 401 || geminiStatus === 403
+        ? 'Importação de PDF indisponível: o serviço de leitura não está configurado. Avise o administrador.'
+        : isQuotaOrLimit || isServiceUnavailable
+          ? 'Serviço de leitura de documentos temporariamente indisponível. Tente novamente em alguns instantes.'
+          : 'Não foi possível ler o PDF. Verifique se o arquivo é uma DANFE válida.'
     try {
       jobRecord.set('status', 'error')
       jobRecord.set('erro', msgErro)
@@ -3321,7 +3329,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
     console.error('[nfe-pdf-import] Erro ao parsear JSON da resposta do Gemini:', parseResErr)
     try {
       jobRecord.set('status', 'error')
-      jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+      jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
       $app.save(jobRecord)
     } catch (_) {}
     return e.json(200, { processed: true, status: 'error', jobId: jobId })
@@ -3341,7 +3349,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
     console.error('[nfe-pdf-import] Resposta do Gemini sem texto valido')
     try {
       jobRecord.set('status', 'error')
-      jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+      jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
       $app.save(jobRecord)
     } catch (_) {}
     return e.json(200, { processed: true, status: 'error', jobId: jobId })
@@ -3371,7 +3379,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
         )
         try {
           jobRecord.set('status', 'error')
-          jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+          jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
           $app.save(jobRecord)
         } catch (__) {}
         return e.json(200, { processed: true, status: 'error', jobId: jobId })
@@ -3380,7 +3388,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
       console.error('[nfe-pdf-import] Nao encontrou chaves JSON:', jsonErr, 'texto:', rawText)
       try {
         jobRecord.set('status', 'error')
-        jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+        jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
         $app.save(jobRecord)
       } catch (__) {}
       return e.json(200, { processed: true, status: 'error', jobId: jobId })
@@ -3391,7 +3399,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
     console.error('[nfe-pdf-import] Objeto extraido do Gemini ausente ou invalido:', extracted)
     try {
       jobRecord.set('status', 'error')
-      jobRecord.set('erro', 'Nao foi possivel ler o PDF. Tente novamente.')
+      jobRecord.set('erro', 'Não foi possível ler o PDF. Tente novamente.')
       $app.save(jobRecord)
     } catch (_) {}
     return e.json(200, { processed: true, status: 'error', jobId: jobId })
@@ -3406,7 +3414,7 @@ routerAdd('POST', '/backend/v1/import/nfe-pdf/process', async (e) => {
       jobRecord.set('status', 'error')
       jobRecord.set(
         'erro',
-        'Nao foi possivel ler o PDF. Verifique se o arquivo e uma DANFE valida.',
+        'Documento não reconhecido. Envie em PDF legível uma DANFE, boleto ou guia (DAS, DARF, FGTS).',
       )
       $app.save(jobRecord)
     } catch (_) {}

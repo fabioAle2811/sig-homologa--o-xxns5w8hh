@@ -1314,7 +1314,7 @@ export function useAplicarXml({
 
         toast({
           title: 'Sucesso',
-          description: 'XML importado com sucesso',
+          description: 'Arquivo importado com sucesso.',
         })
       } catch (error: any) {
         console.error('[xml-import] ERROR in applyXmlData:', error?.message, error?.stack)
