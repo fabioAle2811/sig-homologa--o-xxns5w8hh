@@ -437,7 +437,9 @@ export function LancamentosLinha({
                             type="button"
                             aria-label="Recorrente"
                             onClick={(e) => {
-                              e.preventDefault()
+                              // (19/12/2026) Sem preventDefault: o Radix ignora clique
+                              // cancelado e o menu (Editar série / ocorrência) nunca abria.
+                              // stopPropagation basta para não abrir a edição da linha.
                               e.stopPropagation()
                             }}
                             className={cn(

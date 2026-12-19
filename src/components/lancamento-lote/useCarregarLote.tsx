@@ -678,10 +678,12 @@ export function useCarregarLote({
               valor_peso_kg_num: calcKg,
               // Razão GRAVADA (não a calculada): é a chave que distingue dois
               // itens de mesma descrição no mesmo lote.
+              // (19/12/2026) Aqui não existe `baseRec` (é a série, um registro por
+              // linha): a referência quebrava a abertura da série desde 15/12.
               valor_peso_kg_gravado:
-                typeof baseRec.valor_peso_kg === 'number'
-                  ? baseRec.valor_peso_kg
-                  : Number(baseRec.valor_peso_kg) || undefined,
+                typeof rec.valor_peso_kg === 'number'
+                  ? rec.valor_peso_kg
+                  : Number(rec.valor_peso_kg) || undefined,
               vencimento: vencIso,
               vencimento_display: isoToBRDate(vencIso),
               vencimento_auto: false,
@@ -1482,7 +1484,10 @@ export function useCarregarLote({
                 ? Math.round(pesosDoGrupo.reduce((a, b) => a + b, 0) * 100000) / 100000
                 : Math.max(...pesosDoGrupo)
               : rawPesoGravado
-            const rawPeso = parcelasDoLote ? pesoDoGrupo : rawPeso
+            // (19/12/2026) Era `parcelasDoLote ? pesoDoGrupo : rawPeso` — lia a si mesma
+            // e quebrava a abertura de lote com vários itens SEM parcelas desde 15/12.
+            // Sem parcelas, `pesoDoGrupo` já é o peso gravado (rawPesoGravado).
+            const rawPeso = pesoDoGrupo
 
             // Custo por unidade de CONSUMO: aplica o FCCE quando a linha está em
             // unidade diferente do consumo (ver `calculateValorKg`).
