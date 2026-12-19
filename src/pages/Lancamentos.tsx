@@ -355,7 +355,7 @@ function LancamentosContent() {
         console.warn('[Lancamentos] Erro ao carregar filiais:', err)
         setLoadingFiliais(false)
         toast({
-          title: 'Nao foi possivel carregar as filiais',
+          title: 'Não foi possível carregar as filiais',
           description: extrairMensagemErro(err),
           variant: 'destructive',
         })

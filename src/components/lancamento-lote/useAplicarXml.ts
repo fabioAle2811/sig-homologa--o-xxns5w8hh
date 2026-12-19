@@ -521,8 +521,8 @@ export function useAplicarXml({
           toast({
             title: 'Fornecedor',
             description: isSingleLineDoc
-              ? 'Favorecido nao encontrado ou ambiguo. Selecione o favorecido manualmente.'
-              : 'Fornecedor nao encontrado. Cadastre o fornecedor ou selecione manualmente',
+              ? 'Favorecido não encontrado ou ambíguo. Selecione o favorecido manualmente.'
+              : 'Fornecedor não encontrado. Cadastre o fornecedor ou selecione manualmente.',
           })
         }
 

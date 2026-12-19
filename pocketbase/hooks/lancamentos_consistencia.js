@@ -66,7 +66,7 @@ onRecordUpdateRequest((e) => {
           lerTexto(rec, 'conciliado_mov_id').trim() !== ''
 
         if (liq || conc || mov) {
-          throw new BadRequestError('Reabra a liquidacao antes de desvalidar')
+          throw new BadRequestError('Reabra a liquidação antes de desvalidar.')
         }
       }
     }
@@ -125,7 +125,7 @@ onRecordUpdate((e) => {
           lerTexto(rec, 'conciliado_mov_id').trim() !== ''
 
         if (liq || conc || mov) {
-          throw new BadRequestError('Reabra a liquidacao antes de desvalidar')
+          throw new BadRequestError('Reabra a liquidação antes de desvalidar.')
         }
       }
     }

@@ -2803,7 +2803,7 @@ export function LancamentoLote({
         toast({
           variant: 'destructive',
           title: 'Arquivo inválido',
-          description: 'Nao foi possivel ler o arquivo. Use PDF, PNG ou JPG.',
+          description: 'Não foi possível ler o arquivo. Use PDF, PNG ou JPG.',
         })
         if (pdfFileInputRef.current) {
           pdfFileInputRef.current.value = ''

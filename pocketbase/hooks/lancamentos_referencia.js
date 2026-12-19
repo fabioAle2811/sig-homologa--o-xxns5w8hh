@@ -9,7 +9,7 @@ routerAdd('POST', '/backend/v1/lancamentos/referencia', (e) => {
     var info = e.requestInfo()
     var auth = info && info.auth ? info.auth : e.auth
     if (!auth) {
-      return e.json(401, { message: 'Nao autorizado. Faca login para continuar.' })
+      return e.json(401, { message: 'Não autorizado. Faça login para continuar.' })
     }
     var body = info.body || {}
     var MIN_AMOSTRAS_SKU = 3
@@ -88,7 +88,7 @@ routerAdd('POST', '/backend/v1/lancamentos/referencia', (e) => {
     var contaId = s(body.conta_id)
     if (!contaId) {
       return e.json(400, {
-        message: 'Informe a conta da linha para calcular a referencia.',
+        message: 'Informe a conta da linha para calcular a referência.',
         motivo: 'conta_id_obrigatorio',
       })
     }
@@ -102,7 +102,7 @@ routerAdd('POST', '/backend/v1/lancamentos/referencia', (e) => {
       conta = $app.findRecordById('plano_contas_itens', contaId)
     } catch (err) {
       return e.json(404, {
-        message: 'Conta do plano nao encontrada.',
+        message: 'Conta do plano não encontrada.',
         motivo: 'conta_nao_encontrada',
       })
     }
@@ -348,6 +348,6 @@ routerAdd('POST', '/backend/v1/lancamentos/referencia', (e) => {
     })
   } catch (err) {
     console.error('[lancamentos/referencia] erro:', err)
-    return e.json(500, { message: 'Erro ao calcular a referencia de custo medio.' })
+    return e.json(500, { message: 'Erro ao calcular a referência de custo médio.' })
   }
 })

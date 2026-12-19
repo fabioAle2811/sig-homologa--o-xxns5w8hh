@@ -162,7 +162,7 @@ routerAdd(
           if (contaTipo === 'Cartao Debito') {
             return e.json(400, {
               success: false,
-              message: 'Conta de cartao de debito nao pode liquidar lancamentos',
+              message: 'Conta de cartão de débito não pode liquidar lançamentos.',
             })
           }
 
@@ -396,7 +396,7 @@ routerAdd(
           if (isConciliado) {
             return e.json(400, {
               success: false,
-              message: 'Desconcilie o lancamento antes de reabrir a liquidacao',
+              message: 'Desconcilie o lançamento antes de reabrir a liquidação.',
             })
           }
 
@@ -615,7 +615,7 @@ routerAdd(
       if (batchContaTipo === 'Cartao Debito') {
         return e.json(400, {
           success: false,
-          message: 'Conta de cartao de debito nao pode liquidar lancamentos',
+          message: 'Conta de cartão de débito não pode liquidar lançamentos.',
         })
       }
 
