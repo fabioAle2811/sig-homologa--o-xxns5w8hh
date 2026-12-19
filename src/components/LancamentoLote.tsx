@@ -167,6 +167,7 @@ import { LoteCabecalho } from './lancamento-lote/LoteCabecalho'
 import { LoteGradeItens } from './lancamento-lote/LoteGradeItens'
 import { LoteGradeParcelas } from './lancamento-lote/LoteGradeParcelas'
 import { LoteResumoLateral } from './lancamento-lote/LoteResumoLateral'
+import { LoteCalculadoraMeta } from './lancamento-lote/LoteCalculadoraMeta'
 import { LoteConferencia } from './lancamento-lote/LoteConferencia'
 import { LoteDialogos } from './lancamento-lote/LoteDialogos'
 import type {
@@ -3690,6 +3691,23 @@ export function LancamentoLote({
     [triggerExpressionError],
   )
 
+  // Calculadora "atingir total da NF" (19/12/2026): grava os valores da prévia na grade,
+  // como se cada valor tivesse sido digitado e confirmado na linha.
+  const aplicarMetaNaGrade = useCallback((novosValores: Record<string, number>) => {
+    setLines((prev) =>
+      prev.map((line) => {
+        const v = novosValores[line.id]
+        if (typeof v !== 'number') return line
+        return {
+          ...line,
+          valor_total: v > 0 ? formatCurrency(v) : '',
+          valor_total_num: v,
+          valor_peso_kg_num: calculateValorKg(v, line.peso_total_num, line.qtd),
+        }
+      }),
+    )
+  }, [])
+
   // CHANGE 2 & 6: Handler de teclado e input para campo Peso
   // Substitui a máscara direita->esquerda por plain number / expressão, avaliando em Enter, Tab ou Blur
   const handlePesoKeyDown = (
@@ -5285,6 +5303,24 @@ export function LancamentoLote({
                   panelValidations={panelValidations}
                   rawContasPagamento={rawContasPagamento}
                 />
+
+                {/* Calculadora "atingir total da NF" (19/12/2026): fora da série e do lote de
+                    vendas, que não têm NF de itens. */}
+                {!editSeriesId && !isVendasLote && lines.length > 0 && (
+                  <LoteCalculadoraMeta
+                    lines={lines}
+                    batchTotal={batchTotal}
+                    metaSugerida={
+                      typeof divergenceInfo.refValue === 'number' ? divergenceInfo.refValue : null
+                    }
+                    motivoBloqueio={
+                      isLockedByStatus || lines.some((l) => linhaTravadaPorParcela(l))
+                        ? 'Indisponível: o lançamento tem parcela paga ou conciliada.'
+                        : ''
+                    }
+                    onAplicar={aplicarMetaNaGrade}
+                  />
+                )}
 
                 {/* Hospedeiros do espaço vazio (13/11/2026): Conferência e os campos de
                     parcelas descem para cá. Vazio e sem borda quando não há conteúdo. */}

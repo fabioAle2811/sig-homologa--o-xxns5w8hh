@@ -1611,3 +1611,36 @@ export function alteracoesLiberadasEmPago(
   }
   return Object.keys(mudou).length > 0 ? mudou : null
 }
+
+// CALCULADORA "ATINGIR TOTAL DA NF" (decisões do dono, 19/12/2026).
+// Redistribui a meta entre os itens pela PROPORÇÃO ATUAL de cada um, em centavos: cada item
+// vai ao centavo mais próximo da sua proporção e a diferença de arredondamento vai inteira
+// para o MAIOR item (empate: o primeiro). Assim, NF 1 centavo abaixo da grade muda só o maior
+// item em 1 centavo. Item com valor zero continua zero. Caso extremo (diferença maior que o
+// maior item, só com valores de centavos): reparte pelos maiores restos. Devolve null sem
+// base (soma zero) ou meta inválida. A soma do resultado é exatamente a meta.
+export function distribuirMetaProporcional(valores: number[], meta: number): number[] | null {
+  const metaC = Math.round((Number(meta) || 0) * 100)
+  const baseC = valores.map((v) => Math.max(0, Math.round((Number(v) || 0) * 100)))
+  const totalC = baseC.reduce((a, b) => a + b, 0)
+  if (metaC <= 0 || totalC <= 0) return null
+  const exatos = baseC.map((b) => (metaC * b) / totalC)
+  let maior = 0
+  for (let i = 1; i < baseC.length; i++) if (baseC[i] > baseC[maior]) maior = i
+  const novosC = exatos.map((x) => Math.round(x))
+  novosC[maior] += metaC - novosC.reduce((a, b) => a + b, 0)
+  if (novosC[maior] < 0) {
+    const pisos = exatos.map((x) => Math.floor(x))
+    let sobra = metaC - pisos.reduce((a, b) => a + b, 0)
+    const ordem = exatos
+      .map((x, i) => ({ i, resto: x - Math.floor(x) }))
+      .sort((a, b) => b.resto - a.resto || a.i - b.i)
+    for (const { i } of ordem) {
+      if (sobra <= 0) break
+      pisos[i] += 1
+      sobra -= 1
+    }
+    return pisos.map((c) => c / 100)
+  }
+  return novosC.map((c) => c / 100)
+}
