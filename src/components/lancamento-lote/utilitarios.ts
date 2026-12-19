@@ -1566,3 +1566,48 @@ export function montarTabelaItensParcelas(
   if (faltaL.some((f) => f !== 0) || faltaC.some((f) => f !== 0)) return null
   return tabela.map((linha) => linha.map((c) => c / 100))
 }
+
+// CAMPOS LIBERADOS EM REGISTRO PAGO OU CONCILIADO (decisão do dono, 19/12/2026: "vale o aviso").
+// O aviso amarelo da tela promete editar Histórico, Conta, Nº NF, NF Assinada, Conferente e
+// Competência (e, em lote de vendas, Vencimento e Conta de Pagamento). O salvar grava só esses
+// campos no registro pago, e só quando algum deles mudou — sem mudança, o registro nem é tocado.
+export const CAMPOS_LIBERADOS_EM_PAGO = [
+  'descricao',
+  'conta',
+  'documento',
+  'nf_assinada',
+  'conferente_id',
+  'data_competencia',
+] as const
+export const CAMPOS_LIBERADOS_EM_PAGO_VENDAS = [
+  ...CAMPOS_LIBERADOS_EM_PAGO,
+  'vencimento',
+  'conta_pagamento',
+] as const
+
+function normalizarCampoLiberado(campo: string, valor: unknown): string {
+  if (valor === null || valor === undefined) return ''
+  if (typeof valor === 'boolean') return valor ? 'true' : ''
+  const texto = String(valor).trim()
+  if (campo === 'data_competencia' || campo === 'vencimento') return texto.slice(0, 10)
+  return texto
+}
+
+/** Só os campos liberados que mudaram em relação ao registro atual; null se nenhum mudou. */
+export function alteracoesLiberadasEmPago(
+  proposto: Record<string, unknown>,
+  atual: Record<string, unknown>,
+  campos: readonly string[],
+): Record<string, unknown> | null {
+  const mudou: Record<string, unknown> = {}
+  for (const campo of campos) {
+    if (!(campo in proposto)) continue
+    if (
+      normalizarCampoLiberado(campo, proposto[campo]) !==
+      normalizarCampoLiberado(campo, atual[campo])
+    ) {
+      mudou[campo] = proposto[campo] === undefined ? null : proposto[campo]
+    }
+  }
+  return Object.keys(mudou).length > 0 ? mudou : null
+}

@@ -446,7 +446,9 @@ export function LoteGradeItens({
                                 searchDebounceMs={300}
                                 onSearchChange={handleFavorecidoSearch}
                                 onResetSearch={handleFavorecidoResetSearch}
-                                disabled={isSaving || isLockedByStatus}
+                                disabled={
+                                  isSaving || isLockedByStatus || linhaTravadaPorParcela(line)
+                                }
                                 compact={true}
                                 clearable={true}
                                 ariaLabel={`Favorecido da linha ${idx + 1}`}
@@ -469,7 +471,9 @@ export function LoteGradeItens({
                                     onClick={() => {
                                       handleOpenFavorecidoCreate(line.id)
                                     }}
-                                    disabled={isSaving || isLockedByStatus}
+                                    disabled={
+                                      isSaving || isLockedByStatus || linhaTravadaPorParcela(line)
+                                    }
                                     aria-label="Adicionar favorecido"
                                     className="min-h-[44px] min-w-[44px] h-9 w-9 shrink-0 p-0 text-stone-600 hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40 disabled:cursor-not-allowed"
                                   >
@@ -504,7 +508,8 @@ export function LoteGradeItens({
                                       isSaving ||
                                       (!line.favorecido &&
                                         !pendingFavorecidoTextRef.current.lines.get(line.id)) ||
-                                      isLockedByStatus
+                                      isLockedByStatus ||
+                                      linhaTravadaPorParcela(line)
                                     }
                                     aria-label="Editar favorecido"
                                     className="min-h-[44px] min-w-[44px] h-9 w-9 shrink-0 p-0 text-stone-600 hover:text-stone-900 focus-visible:ring-2 focus-visible:ring-stone-400 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -554,7 +559,7 @@ export function LoteGradeItens({
                           loadingMessage="..."
                           emptyStateMessage="Nenhuma unid"
                           noResultsMessage="Não encontrada"
-                          disabled={isSaving || isLockedByStatus}
+                          disabled={isSaving || isLockedByStatus || linhaTravadaPorParcela(line)}
                           compact={true}
                           ariaLabel="Unidade de Medida"
                           onAutoAdvance={() => advanceGridField(line.id, 'unid')}
@@ -617,7 +622,7 @@ export function LoteGradeItens({
                               handleLineKeyDown(e, idx, false)
                             }
                           }}
-                          disabled={isSaving || isLockedByStatus}
+                          disabled={isSaving || isLockedByStatus || linhaTravadaPorParcela(line)}
                           className={cn(
                             'text-right h-9 text-xs font-mono w-full px-2 placeholder:text-muted-foreground/45 dark:placeholder:text-muted-foreground/40',
                             isLockedByStatus && 'disabled:cursor-not-allowed disabled:opacity-60',
@@ -907,7 +912,9 @@ export function LoteGradeItens({
                                     updateLineField(line.id, 'tipo_mov', proximo)
                                     advanceGridField(line.id, 'tipo_mov')
                                   }}
-                                  disabled={isSaving || isLockedByStatus}
+                                  disabled={
+                                    isSaving || isLockedByStatus || linhaTravadaPorParcela(line)
+                                  }
                                   className="h-5 w-5"
                                   aria-label={`Selecione para emitir XML — linha ${idx + 1}`}
                                 />
@@ -945,7 +952,9 @@ export function LoteGradeItens({
                                       onCheckedChange={(checked) =>
                                         updateLineField(line.id, 'aponta_folha', checked === true)
                                       }
-                                      disabled={isSaving || isLockedByStatus}
+                                      disabled={
+                                        isSaving || isLockedByStatus || linhaTravadaPorParcela(line)
+                                      }
                                       className="h-5 w-5 rounded-full border-amber-500 data-[state=checked]:bg-amber-500 data-[state=checked]:border-amber-500 data-[state=checked]:text-white shadow-sm"
                                       aria-label={`Marcar apontamento nesta ocorrência — linha ${idx + 1}`}
                                     />
@@ -977,7 +986,9 @@ export function LoteGradeItens({
                                       advanceGridField(line.id, 'remove')
                                     }
                                   }}
-                                  disabled={isSaving || isLockedByStatus}
+                                  disabled={
+                                    isSaving || isLockedByStatus || linhaTravadaPorParcela(line)
+                                  }
                                   aria-label="Remover item"
                                   className="text-stone-400 hover:text-red-600 h-9 w-8 p-0 inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                                 >

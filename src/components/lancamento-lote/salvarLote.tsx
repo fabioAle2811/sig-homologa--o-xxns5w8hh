@@ -13,6 +13,8 @@ import {
   isoToBRDate,
   parseWeightBR,
   montarTabelaItensParcelas,
+  alteracoesLiberadasEmPago,
+  CAMPOS_LIBERADOS_EM_PAGO,
 } from './utilitarios'
 import { ToastAction } from '@/components/ui/toast'
 import { toast } from '@/hooks/use-toast'
@@ -631,19 +633,29 @@ export function montarSalvarLote({
         const idsDaSerie = lines
           .map((l) => seriesLineIdsMapRef.current.get(l.id))
           .filter((id): id is string => Boolean(id))
-        const travadasSerie = new Set<string>()
+        const travadasSerie = new Map<string, Record<string, unknown>>()
         if (idsDaSerie.length > 0) {
           const filtroSerie = idsDaSerie.map((id) => `id = "${id.replace(/"/g, '')}"`).join(' || ')
           const atuaisSerie = await pb.collection('lancamentos').getFullList({
             filter: filtroSerie,
-            fields: 'id,liquidado,conciliado',
+            fields: 'id,liquidado,conciliado,descricao,conta,vencimento',
             requestKey: null,
           })
           for (const r of atuaisSerie) {
-            if (r.liquidado === true || r.conciliado === true) travadasSerie.add(String(r.id))
+            if (r.liquidado === true || r.conciliado === true) {
+              travadasSerie.set(String(r.id), r as unknown as Record<string, unknown>)
+            }
           }
         }
+        // Na ocorrência paga valem só os campos liberados que são DA LINHA (19/12/2026):
+        // Histórico e Conta (e Vencimento no lote de vendas). Nº NF, NF Assinada, Conferente
+        // e Competência na série vêm do cabeçalho, carregado da ocorrência clicada; gravá-los
+        // nas pagas copiaria o valor de uma ocorrência para as outras.
+        const camposLiberadosSerie = isVendasLote
+          ? ['descricao', 'conta', 'vencimento']
+          : ['descricao', 'conta']
         let mantidasSerie = 0
+        let ajustadasSerie = 0
 
         for (const line of lines) {
           const targetRecordId = seriesLineIdsMapRef.current.get(line.id)
@@ -651,10 +663,7 @@ export function montarSalvarLote({
             console.warn('[LancamentoLote] Registro da série não encontrado para a linha:', line.id)
             continue
           }
-          if (travadasSerie.has(targetRecordId)) {
-            mantidasSerie++
-            continue
-          }
+          const atualTravada = travadasSerie.get(targetRecordId)
 
           const desc = line.descricao.trim()
           const finalDesc = applyBarcodeToDescricao(desc, header.codigo_barras)
@@ -753,14 +762,41 @@ export function montarSalvarLote({
               : {}),
           }
 
+          if (atualTravada) {
+            const liberadas = alteracoesLiberadasEmPago(
+              updatePayload as Record<string, unknown>,
+              atualTravada,
+              camposLiberadosSerie,
+            )
+            if (!liberadas) {
+              mantidasSerie++
+              continue
+            }
+            ajustadasSerie++
+            await updateLancamentoMutate(targetRecordId, {
+              ...liberadas,
+              editado: true,
+            } as LancamentoUpdate)
+            continue
+          }
+
           await updateLancamentoMutate(targetRecordId, updatePayload as LancamentoUpdate)
         }
+
+        const avisosSerie = [
+          ajustadasSerie > 0
+            ? `${ajustadasSerie} ${ajustadasSerie === 1 ? 'ocorrência paga ou conciliada teve' : 'ocorrências pagas ou conciliadas tiveram'} só Histórico e Conta gravados.`
+            : '',
+          mantidasSerie > 0
+            ? `${mantidasSerie} ${mantidasSerie === 1 ? 'ocorrência paga ou conciliada foi mantida' : 'ocorrências pagas ou conciliadas foram mantidas'} sem alteração.`
+            : '',
+        ].filter(Boolean)
 
         toast({
           title: 'Série atualizada',
           description:
-            mantidasSerie > 0
-              ? `Série atualizada. ${mantidasSerie} ${mantidasSerie === 1 ? 'ocorrência paga ou conciliada foi mantida' : 'ocorrências pagas ou conciliadas foram mantidas'} sem alteração.`
+            avisosSerie.length > 0
+              ? `Série atualizada. ${avisosSerie.join(' ')}`
               : 'Série atualizada com sucesso',
         })
 
@@ -1625,16 +1661,19 @@ export function montarSalvarLote({
       if (usarGravacaoAtomica) {
         const originais = existingRecordIdsRef.current.slice()
         // Estado ATUAL dos originais (não o da abertura): pago ou conciliado fica travado.
-        const travados = new Set<string>()
+        const travados = new Map<string, Record<string, unknown>>()
         if (originais.length > 0) {
           const filtro = originais.map((id) => `id = "${id.replace(/"/g, '')}"`).join(' || ')
           const atuais = await pb.collection('lancamentos').getFullList({
             filter: filtro,
-            fields: 'id,liquidado,conciliado',
+            fields:
+              'id,liquidado,conciliado,descricao,conta,documento,nf_assinada,conferente_id,data_competencia',
             requestKey: null,
           })
           for (const r of atuais) {
-            if (r.liquidado === true || r.conciliado === true) travados.add(String(r.id))
+            if (r.liquidado === true || r.conciliado === true) {
+              travados.set(String(r.id), r as unknown as Record<string, unknown>)
+            }
           }
         }
         const marcas = {
@@ -1666,7 +1705,23 @@ export function montarSalvarLote({
           } = payload as LancamentoCreate & Record<string, unknown>
           if (idOrigem && originais.includes(idOrigem) && !usados.has(idOrigem)) {
             usados.add(idOrigem)
-            if (travados.has(idOrigem)) continue // pago/conciliado: não se reenvia
+            const atualTravado = travados.get(idOrigem)
+            if (atualTravado) {
+              // Pago/conciliado: só os campos liberados que mudaram (19/12/2026); sem
+              // mudança, o registro não entra no batch.
+              const liberadas = alteracoesLiberadasEmPago(
+                semBaixa as Record<string, unknown>,
+                atualTravado,
+                CAMPOS_LIBERADOS_EM_PAGO,
+              )
+              if (liberadas) {
+                atualizar.push({
+                  id: idOrigem,
+                  dados: { ...liberadas, editado: true } as LancamentoUpdate,
+                })
+              }
+              continue
+            }
             atualizar.push({
               id: idOrigem,
               dados: { ...(semBaixa as LancamentoUpdate), ...marcas },
